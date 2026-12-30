@@ -21,6 +21,10 @@ const config: ForgeConfig = {
       'models/diarize-segmentation',
       'models/diarize-embedding',
       'models/llm-engine',
+      // Licence texts for what the installer hands out.
+      'licenses',
+      'LICENSE',
+      'THIRD_PARTY_LICENSES.md',
     ],
   },
   rebuildConfig: {},
@@ -28,6 +32,25 @@ const config: ForgeConfig = {
     // The Vite plugin packs only its own build output, so the external native
     // speech packages are copied into the package by hand.
     packageAfterCopy: async (_config, buildPath) => {
+      // Texts that already sit in node_modules are copied at build time.
+      // A missing one stops the build.
+      for (const [from, to] of [
+        ['typescript/LICENSE.txt', 'Apache-2.0.txt'],
+        ['electron/dist/LICENSES.chromium.html', 'LICENSES.chromium.html'],
+        ['debug/LICENSE', 'debug-MIT.txt'],
+        ['ms/license.md', 'ms-MIT.txt'],
+        ['electron-squirrel-startup/LICENSE', 'electron-squirrel-startup.txt'],
+        [
+          '@fontsource/cormorant-garamond/LICENSE',
+          'Cormorant-Garamond-OFL.txt',
+        ],
+        ['@fontsource/crimson-pro/LICENSE', 'Crimson-Pro-OFL.txt'],
+      ]) {
+        fs.cpSync(
+          path.join(__dirname, 'node_modules', from),
+          path.join(buildPath, '..', 'licenses', to),
+        );
+      }
       for (const name of ['sherpa-onnx-node', 'sherpa-onnx-win-x64']) {
         fs.cpSync(
           path.join(__dirname, 'node_modules', name),
@@ -38,7 +61,12 @@ const config: ForgeConfig = {
     },
   },
   makers: [
-    new MakerSquirrel({ setupIcon: 'assets/icon.ico' }),
+    new MakerSquirrel({
+      setupIcon: 'assets/icon.ico',
+      // Windows' installed-apps list: the installer fetches this once.
+      iconUrl:
+        'https://raw.githubusercontent.com/ColeDonMedia/eachsaid/main/assets/icon.ico',
+    }),
     new MakerZIP({}, ['darwin']),
     new MakerRpm({}),
     new MakerDeb({}),

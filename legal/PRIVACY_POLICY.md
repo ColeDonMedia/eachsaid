@@ -16,7 +16,7 @@ Deleting a call removes that call's files, not saved voiceprints. Voiceprints st
 
 ## What can leave your PC
 
-Nothing, unless you turn on one of these, enter your own key and press its button. The provider then handles the data under your account and its terms.
+Nothing, unless you turn on one of these, enter your own key and press its button. The provider then handles the data under your account and its terms. The one exception: while installing, the installer downloads the app's icon from GitHub, which sees your IP address. No call data is involved.
 
 - **Cloud analysis:** the call's written transcript goes to Anthropic. Audio is never sent. Terms: https://www.anthropic.com/legal/commercial-terms
 - **Cloud transcription:** the call's audio goes to OpenAI. Terms: https://openai.com/policies

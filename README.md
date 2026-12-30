@@ -67,6 +67,13 @@ speakers or headphones.
   one feature that sends audio off your PC, and only when you press it and
   agree. Tested only against a fake local server, not with a real key.
 
+## Download
+
+Get `EachSaid-1.0.0.Setup.exe` from
+[Releases](https://github.com/ColeDonMedia/eachsaid/releases) (64-bit Windows,
+about 250 MB). Licences for what it installs are listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
 ## Before you record anyone: consent
 
 Laws on recording calls differ by country and state, and some require **every
@@ -97,6 +104,9 @@ the first recording.
 - The installer is **not code-signed yet**, so Windows SmartScreen shows an
   "unknown publisher" warning. Choose *More info* then *Run anyway* if you
   trust where you got it.
+- The optional AI summary needs Microsoft's free
+  [Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+  Most PCs already have it; if a summary fails straight away, install it.
 - English only; Windows only; no automatic updates.
 - Deleting a call removes its files but does not securely erase them.
 
