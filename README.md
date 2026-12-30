@@ -1,18 +1,41 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/eachsaid-white.png">
-  <img src="assets/eachsaid-black.png" alt="" width="96" height="96">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/eachsaid-white.png">
+    <img src="assets/eachsaid-black.png" alt="EachSaid logo" width="128" height="128">
+  </picture>
+</p>
 
-# EachSaid
+<h1 align="center">EachSaid: Captions for Video Meetings</h1>
 
-**An accessibility-first captioning app for video meetings**, made for people
-who are Deaf or hard of hearing, or who find fast calls hard to follow or take
-notes in.
+<p align="center">
+  A free, open-source, accessibility-first captioning app for Windows,<br>
+  for people who are Deaf or hard of hearing, or who find fast calls hard to follow or take notes in.<br>
+  <strong>No account. No telemetry. MIT licensed.</strong>
+</p>
 
-A free, open-source Windows app that records a call's audio and writes live
-captions and a saved transcript while you talk. It works with Zoom, Google
-Meet, Microsoft Teams and any other program that plays the call through your
-speakers or headphones.
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-389AF5"></a>
+  <img alt="Platform: Windows 64-bit" src="https://img.shields.io/badge/platform-Windows%2064--bit-0752F1">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ColeDonMedia/eachsaid?color=4ED2FB&label=release"></a>
+</p>
+
+<p align="center">
+  <a href="#accessibility">Accessibility</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#build-from-source">Build from source</a>
+</p>
+
+![EachSaid's caption bar over a sample background, showing a pinned question above the newest line of an invented call](assets/screenshots/captions.png)
+
+> **Version 1.0.0.** [Download it](../../releases/latest) or build from source.
+> The installer is not code-signed yet, so Windows may warn you the first time.
+
+It records a call's audio and writes live captions and a saved transcript while
+you talk. It works with Zoom, Google Meet, Microsoft Teams and any other program
+that plays the call through your speakers or headphones.
 
 ## Accessibility
 
@@ -35,32 +58,43 @@ something is hard to use, please
 
 ## Features
 
-- **Audio only, English only.** No video is recorded.
-- **Recognised on your PC.** The speech engine runs locally. No account, no
-  analytics, no crash reporting. See [the privacy policy](legal/PRIVACY_POLICY.md).
+### Live captions
+
 - **Captions over your video.** While you record, captions appear at the bottom
   of your screen, and clicks pass through them to whatever is underneath. Point
   at them to move or hide them (Ctrl+Alt+S also shows or hides). Questions the
   other side asks stay pinned (Ctrl+Alt+P pins or unpins). The captions are
   hidden from screen sharing.
-- **Hidden from screen sharing.** EachSaid asks Windows to leave the main window
-  out of screen sharing, recordings and screenshots too. You can turn that off
-  in Settings.
 - **Mark a moment.** While recording, a button or Ctrl+Alt+M saves the time, so
   you can jump back to it later. Ctrl+Alt+R starts or stops recording from any
   program.
 - **Fix words it gets wrong.** List them in Settings ("jon = John") and they
   show corrected in captions, past calls and saved files.
-- **Talk time.** A past call shows roughly how long you and the others spoke.
-- **Check where calls are saved.** The default is EachSaid\Calls in your user
-  folder, which OneDrive does not normally sync. If you choose a synced folder,
-  that service copies your recordings to its cloud.
+
+### Past calls
+
 - **Past calls.** Search every transcript, play a call from any line, save it
   as subtitles (.srt or .vtt), text (.txt) or notes (.md), copy it to the clipboard, delete it (or let old calls delete themselves).
+- **Talk time.** A past call shows roughly how long you and the others spoke.
 - **Find tasks, dates and questions.** One button lists action items,
   decisions, deadlines, scope and questions, each as the exact line from the
   call. It matches phrases on your PC, so it can miss things. It never fills in
   an owner or date the words don't say.
+
+### On your PC
+
+- **Audio only, English only.** No video is recorded.
+- **Recognised on your PC.** The speech engine runs locally. No account, no
+  analytics, no crash reporting. See [the privacy policy](legal/PRIVACY_POLICY.md).
+- **Hidden from screen sharing.** EachSaid asks Windows to leave the main window
+  out of screen sharing, recordings and screenshots too. You can turn that off
+  in Settings.
+- **Check where calls are saved.** The default is EachSaid\Calls in your user
+  folder, which OneDrive does not normally sync. If you choose a synced folder,
+  that service copies your recordings to its cloud.
+
+### Optional extras
+
 - **Summaries by an AI on your PC (optional).** Get a model file yourself
   (tested with [Qwen3-4B-Q4_K_M.gguf](https://huggingface.co/Qwen/Qwen3-4B-GGUF),
   2.5 GB; only download models from a source you trust), choose it in Settings,
@@ -92,12 +126,33 @@ something is hard to use, please
   one feature that sends audio off your PC, and only when you press it and
   agree. Tested only against a fake local server, not with a real key.
 
-## Download
+## Screenshots
+
+Every name and line in these pictures is invented.
+
+| Record, with live captions | Past calls |
+| --- | --- |
+| ![Record screen with captions from both sides of an invented call](assets/screenshots/record.png) | ![List of saved calls with a search box](assets/screenshots/past-calls.png) |
+
+| A saved transcript | Tasks and dates |
+| --- | --- |
+| ![A saved call open on its transcript](assets/screenshots/transcript.png) | ![Action items, decisions and deadlines found in a call](assets/screenshots/tasks.png) |
+
+| Caption settings | Light theme |
+| --- | --- |
+| ![Settings for caption size and colours](assets/screenshots/settings-captions.png) | ![Record screen in the light theme](assets/screenshots/record-light.png) |
+
+## Install
 
 Get `EachSaid-1.0.0.Setup.exe` from
 [Releases](https://github.com/ColeDonMedia/eachsaid/releases) (64-bit Windows,
 about 250 MB). Licences for what it installs are listed in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Privacy
+
+EachSaid runs on your PC. It has no server, accounts, analytics or crash reporting. Nothing from a call leaves your PC
+unless you turn on a cloud option, enter your own key and press its button. See [the privacy policy](legal/PRIVACY_POLICY.md).
 
 ## Before you record anyone: consent
 
@@ -145,7 +200,11 @@ npm run make      # the installer
 ```
 
 Needs Node.js, and the speech models and summary engine in `models/` (see
-`models/README.md`). Licence: MIT.
+`models/README.md`).
+
+## License
+
+[MIT](LICENSE). Speech models and libraries keep their own licences: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ---
 
