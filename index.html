@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*; media-src 'self' blob:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EachSaid</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the main content</a>
+    <div id="bar-root" class="bar-root" aria-live="off"></div>
+    <div class="app">
+      <header class="side">
+        <p class="brand">
+          <picture>
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcset="./assets/eachsaid-white.png"
+            />
+            <img
+              src="./assets/eachsaid-black.png"
+              alt=""
+              width="36"
+              height="36"
+            />
+          </picture>
+          EachSaid
+        </p>
+        <nav class="parts" data-tabs="screen" aria-label="Screens">
+          <button type="button" data-part="record" aria-current="page">
+            Record
+          </button>
+          <button type="button" data-part="calls">Past calls</button>
+          <button type="button" data-part="settings">Settings</button>
+        </nav>
+      </header>
+      <main id="main" tabindex="-1">
+        <div id="light" class="light" hidden>
+          <span class="dot" aria-hidden="true"></span>
+          <span id="light-text" role="status">Recording</span>
+          <span id="timer" class="timer" aria-hidden="true">00:00</span>
+          <button id="light-stop" type="button">Stop recording</button>
+        </div>
+        <p id="shortcut-problem" class="warning" role="status" hidden></p>
+        <p id="message" role="status"></p>
+        <p id="mic-warning" class="warning" role="status" hidden></p>
+        <div data-panel="screen:record">
+          <h1 tabindex="-1">Record</h1>
+          <p class="lead">
+            Records the sound of a call (your microphone and everyone else) and
+            keeps it on this PC.
+          </p>
+          <div class="actions">
+            <button id="toggle" type="button" class="primary">
+              Start recording (Ctrl+Alt+R)
+            </button>
+            <button id="mark" type="button" class="secondary" hidden>
+              Mark this moment (Ctrl+Alt+M)
+            </button>
+            <button id="bar-toggle" type="button" class="secondary">
+              Show or hide captions (Ctrl+Alt+S)
+            </button>
+          </div>
+          <button id="open-saved" type="button" hidden>
+            Open the call just saved
+          </button>
+          <details class="help">
+            <summary>Captions and keyboard shortcuts</summary>
+            <p class="hint">
+              Captions appear at the bottom of your screen while you record, and
+              your clicks pass through them. Point at them to move or hide them.
+              Questions the other side asks stay pinned.
+            </p>
+            <p class="hint">
+              Ctrl+Alt+R starts or stops recording from any program, Ctrl+Alt+P
+              pins or unpins, and Ctrl+Alt+B tries to move the keyboard into the
+              captions (Windows sometimes refuses).
+            </p>
+          </details>
+          <section
+            id="captions"
+            class="captions"
+            aria-labelledby="captions-title"
+            hidden
+          >
+            <h2 id="captions-title">Live captions</h2>
+            <p id="captions-empty" class="note">
+              Captions appear here as soon as someone speaks.
+            </p>
+            <ol
+              id="caption-lines"
+              class="lines"
+              tabindex="0"
+              aria-label="Caption lines, newest at the bottom"
+            ></ol>
+          </section>
+          <p id="recovered" class="note" hidden></p>
+          <p id="folder" class="note"></p>
+        </div>
+        <section
+          id="library"
+          class="library"
+          data-panel="screen:calls"
+          aria-labelledby="library-title"
+          hidden
+        >
+          <h1 id="library-title" tabindex="-1">Past calls</h1>
+          <form id="search-form" role="search">
+            <label for="search">Search what was said in all calls</label>
+            <input id="search" type="search" autocomplete="off" />
+            <button type="submit">Search</button>
+          </form>
+          <p id="library-status" class="note" role="status"></p>
+          <ul id="call-list" class="calls"></ul>
+          <button id="more-calls" type="button" hidden>Show more calls</button>
+          <ul id="search-results" class="calls" hidden></ul>
+          <div id="call-view" hidden>
+            <button id="close-call" type="button">Back to the list</button>
+            <h2 id="call-title" tabindex="-1"></h2>
+            <p id="call-problem" class="warning" role="status" hidden></p>
+            <audio id="call-audio" controls hidden></audio>
+            <nav class="parts" data-tabs="call" aria-label="Parts of this call">
+              <button
+                type="button"
+                id="tab-transcript"
+                data-part="transcript"
+                aria-current="true"
+              >
+                Transcript
+              </button>
+              <button type="button" data-part="tasks">Tasks and summary</button>
+              <button type="button" data-part="speakers">Speakers</button>
+              <button type="button" data-part="save">Save and delete</button>
+            </nav>
+            <p id="call-action-status" class="note" role="status"></p>
+            <div data-panel="call:transcript">
+              <ol id="call-lines" class="lines"></ol>
+              <section id="marks" aria-labelledby="marks-title" hidden>
+                <h3 id="marks-title">Marked moments</h3>
+                <ul id="mark-list" class="calls"></ul>
+              </section>
+              <p id="talk-time" class="note" hidden></p>
+              <div class="actions">
+                <button id="stt-call" type="button" hidden>
+                  Re-transcribe with OpenAI (sends this call’s audio)
+                </button>
+              </div>
+              <p id="stt-call-status" class="note" role="status"></p>
+              <div class="actions">
+                <button id="better-call" type="button" hidden>
+                  Improve this transcript (this PC)
+                </button>
+                <button id="better-stop" type="button" hidden>
+                  Stop improving
+                </button>
+                <button id="better-restore" type="button" hidden>
+                  Bring back original
+                </button>
+              </div>
+              <p id="better-status" class="note" role="status"></p>
+            </div>
+            <div data-panel="call:tasks" hidden>
+              <div class="actions">
+                <button id="analyse-call" type="button">
+                  Find tasks, dates and questions
+                </button>
+                <button id="analyse-cloud" type="button" hidden>
+                  Analyse with my AI key
+                </button>
+              </div>
+              <div id="local-summary" hidden>
+                <div class="actions">
+                  <button id="summarise-key" type="button">
+                    Summarise key lines (this PC)
+                  </button>
+                  <button id="summarise-all" type="button">
+                    Summarise whole call (this PC, slow)
+                  </button>
+                  <button id="summarise-cancel" type="button" hidden>
+                    Cancel summary
+                  </button>
+                </div>
+                <p class="note">
+                  Key lines is quicker (a few minutes at most) and only sees
+                  what “Find tasks, dates and questions” finds. The whole call
+                  can take half as long as the call itself. You can keep using
+                  the app meanwhile. Summaries are not saved.
+                </p>
+                <p id="summary-status" class="note" role="status"></p>
+              </div>
+              <div id="analysis" hidden></div>
+            </div>
+            <div data-panel="call:speakers" hidden>
+              <section id="speakers" aria-labelledby="speakers-title">
+                <h3 id="speakers-title">Who is speaking</h3>
+                <p class="note">
+                  The app can tell the voices on the other side apart and call
+                  them Speaker 1, Speaker 2 and so on. It guesses from how
+                  voices sound, so it can mix two people up or treat one person
+                  as two. Your own lines are always “You”. This runs on this PC
+                  and no audio leaves it. It works on calls up to 1 hour.
+                  Labelling again, or removing the labels, also clears any names
+                  you typed.
+                </p>
+                <div class="actions">
+                  <button id="label-speakers" type="button">
+                    Label who is speaking
+                  </button>
+                  <button id="clear-speakers" type="button" hidden>
+                    Remove speaker labels
+                  </button>
+                </div>
+                <p id="speakers-status" class="note" role="status"></p>
+                <form id="speaker-names" hidden>
+                  <div id="speaker-fields"></div>
+                  <button type="submit">Save names</button>
+                </form>
+              </section>
+            </div>
+            <div data-panel="call:save" hidden>
+              <div class="actions">
+                <button id="copy-call" type="button">Copy transcript</button>
+                <button id="export-srt" type="button">
+                  Save as subtitles (.srt)
+                </button>
+                <button id="export-vtt" type="button">
+                  Save as web subtitles (.vtt)
+                </button>
+                <button id="export-txt" type="button">
+                  Save as text (.txt)
+                </button>
+                <button id="export-md" type="button">
+                  Save as notes (.md)
+                </button>
+              </div>
+              <div class="actions danger">
+                <button id="delete-call" type="button">
+                  Delete this call…
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section
+          id="settings"
+          class="library"
+          data-panel="screen:settings"
+          aria-labelledby="settings-title"
+          hidden
+        >
+          <h1 id="settings-title" tabindex="-1">Settings</h1>
+          <p class="note">Nothing here is required: the defaults work.</p>
+          <nav
+            class="parts"
+            data-tabs="settings"
+            aria-label="Groups of settings"
+          >
+            <button type="button" data-part="general" aria-current="true">
+              General
+            </button>
+            <button type="button" data-part="captions">Captions</button>
+            <button type="button" data-part="privacy">Privacy</button>
+            <button type="button" data-part="ai">AI</button>
+          </nav>
+          <div data-panel="settings:general">
+            <h2>General</h2>
+            <div class="field">
+              <label for="mic-select">Microphone</label>
+              <select id="mic-select"></select>
+            </div>
+            <div class="field">
+              <p id="folder-label">Calls are saved in</p>
+              <p
+                id="folder-current"
+                class="note"
+                aria-labelledby="folder-label folder-current"
+              ></p>
+              <div class="actions">
+                <button id="folder-choose" type="button">
+                  Choose another folder…
+                </button>
+                <button id="folder-reset" type="button" hidden>
+                  Use the default folder
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <h3>Old calls</h3>
+              <label for="auto-delete">Delete calls automatically after</label>
+              <select id="auto-delete" aria-describedby="auto-delete-note">
+                <option value="">Never (keep until I delete them)</option>
+                <option value="30">30 days</option>
+                <option value="90">90 days</option>
+                <option value="180">180 days</option>
+                <option value="365">1 year</option>
+              </select>
+              <p id="auto-delete-note" class="note">
+                Checked each time the app starts. It deletes the audio and the
+                transcript of calls this app recorded, and cannot be undone.
+                Files you saved elsewhere with Save as are not touched. Changing
+                the calls folder turns this off.
+              </p>
+            </div>
+          </div>
+          <div data-panel="settings:captions" hidden>
+            <h2>Captions</h2>
+            <div class="field">
+              <h3>Captions on your screen</h3>
+              <label for="bar-size">Text size</label>
+              <select id="bar-size">
+                <option value="normal">Normal</option>
+                <option value="large">Large</option>
+                <option value="huge">Very large</option>
+              </select>
+              <label for="bar-theme">Colours</label>
+              <select id="bar-theme">
+                <option value="dark">Light text on a dark background</option>
+                <option value="light">Dark text on a light background</option>
+                <option value="contrast">
+                  Yellow text on black (highest contrast)
+                </option>
+              </select>
+            </div>
+            <div class="field">
+              <h3>Words it gets wrong</h3>
+              <label for="corrections">Corrections, one per line</label>
+              <textarea
+                id="corrections"
+                rows="4"
+                spellcheck="false"
+                aria-describedby="corrections-note"
+              ></textarea>
+              <p id="corrections-note" class="note">
+                Write what the app hears, an equals sign, then what it should
+                show. For example: jon = John. Capitals in what it hears do not
+                matter, and only whole words change. It applies to captions and
+                past calls. The saved transcript keeps the original words.
+              </p>
+              <div class="actions">
+                <button id="corrections-save" type="button">
+                  Save corrections
+                </button>
+              </div>
+              <p id="corrections-status" class="note" role="status"></p>
+            </div>
+          </div>
+          <div data-panel="settings:privacy" hidden>
+            <h2>Privacy</h2>
+            <div class="field">
+              <h3>Screen sharing</h3>
+              <label class="check">
+                <input
+                  id="hide-sharing"
+                  type="checkbox"
+                  aria-describedby="hide-sharing-note"
+                  checked
+                />
+                Hide this window from screen sharing
+              </label>
+              <p id="hide-sharing-note" class="note">
+                EachSaid asks Windows to leave this window out of screen
+                sharing, recordings and screenshots, yours included. The
+                captions over the video are always hidden.
+              </p>
+            </div>
+            <div class="field">
+              <h3>Remembered voices</h3>
+              <label class="check">
+                <input
+                  id="voices-on"
+                  type="checkbox"
+                  aria-describedby="voices-note"
+                />
+                Suggest names for voices I have asked the app to remember
+              </label>
+              <p id="voices-note" class="note">
+                Off unless you turn it on. After you label a call, you can
+                choose “Remember” for one person at a time. The app keeps a
+                voiceprint of them on this PC, encrypted by Windows, and never
+                sends it anywhere. A voiceprint is biometric data: ask the
+                person first. Turning this off keeps the saved voices until you
+                forget them.
+              </p>
+              <ul id="voice-list" aria-label="Remembered voices"></ul>
+              <button id="voices-forget-all" type="button" hidden>
+                Forget all voices
+              </button>
+              <p id="voices-status" class="note" role="status"></p>
+            </div>
+          </div>
+          <div data-panel="settings:ai" hidden>
+            <h2>AI</h2>
+            <div class="field" id="local-summary-settings">
+              <h3>Summaries on this PC</h3>
+              <p class="note">
+                A model on your own computer can write a short summary of a
+                saved call. Nothing is sent anywhere. The app does not include a
+                model or download one: get one yourself, then choose it here. It
+                is tested with Qwen3-4B-Q4_K_M.gguf (2.5 GB, from Qwen’s page on
+                Hugging Face) and needs about 5 GB of free memory while it
+                works.
+              </p>
+              <p id="local-model-name" class="note">No model chosen.</p>
+              <div class="actions">
+                <button id="local-model-choose" type="button">
+                  Choose model file…
+                </button>
+                <button id="local-model-forget" type="button" hidden>
+                  Stop using this model
+                </button>
+              </div>
+              <p id="local-model-status" class="note" role="status"></p>
+            </div>
+            <div class="field" id="better-settings">
+              <h3>Improved transcripts on this PC</h3>
+              <p class="note">
+                After a call, a bigger speech model can listen to the recording
+                again and write a more accurate transcript. Nothing is sent
+                anywhere, and the original is kept. English only. It needs about
+                2.5 GB of free memory and can take over 10 minutes for an
+                hour-long call.
+              </p>
+              <p class="note">
+                The app does not include this model or download it. To get it:
+              </p>
+              <ol class="note">
+                <li>
+                  Go to
+                  <span class="copy"
+                    >huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/tree/main</span
+                  >
+                  (click the address to select it).
+                </li>
+                <li>
+                  Download these into one folder, about 660 MB together:
+                  encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and
+                  tokens.txt.
+                </li>
+                <li>Choose tokens.txt below.</li>
+              </ol>
+              <p class="note">
+                The model is Parakeet TDT 0.6B v2 by NVIDIA, licensed CC BY 4.0.
+              </p>
+              <p id="better-model-name" class="note">No model chosen.</p>
+              <div class="actions">
+                <button id="better-model-choose" type="button">
+                  Choose downloaded model…
+                </button>
+                <button id="better-model-forget" type="button" hidden>
+                  Stop using this model
+                </button>
+              </div>
+              <p id="better-model-status" class="note" role="status"></p>
+              <label class="check">
+                <input
+                  id="fix-captions"
+                  type="checkbox"
+                  aria-describedby="fix-captions-note"
+                  disabled
+                />
+                Correct live captions with this model
+              </label>
+              <p id="fix-captions-note" class="note">
+                Needs a model chosen above. While you record, each caption line
+                is replaced with more accurate words about a second after it
+                ends. It uses about 1 GB more memory. On a busy or slow computer
+                some lines stay as first heard.
+              </p>
+            </div>
+            <div class="field" id="cloud-settings">
+              <h3>Cloud analysis (off)</h3>
+              <p class="note">
+                Off by default, and nothing is sent by this feature while it is
+                off. If you turn it on, a second button, "Analyse with my AI
+                key", appears on a saved call. Pressing it sends the written
+                transcript of that call (the words, their times, and whether you
+                or the other person said them) to Anthropic over the internet,
+                using your own account and key. The audio is never sent. Nothing
+                is sent unless you press that button.
+              </p>
+              <label for="cloud-key">Your Anthropic API key</label>
+              <input id="cloud-key" type="password" autocomplete="off" />
+              <label class="check">
+                <input id="cloud-on" type="checkbox" />
+                I understand, and I allow sending a call's written transcript to
+                my AI account when I press that button
+              </label>
+              <div class="actions">
+                <button id="cloud-save" type="button">Save</button>
+                <button id="cloud-remove" type="button" hidden>
+                  Remove the key
+                </button>
+              </div>
+              <p id="cloud-status" class="note" role="status"></p>
+            </div>
+            <div class="field" id="stt-settings">
+              <h3>Cloud transcription (off)</h3>
+              <p class="note">
+                Off by default, and nothing is sent by this feature while it is
+                off. If you turn it on, a button, “Re-transcribe with OpenAI”,
+                appears on a saved call. Pressing it uploads that call’s audio,
+                both sides, to OpenAI over the internet, using your own account
+                and key, and OpenAI turns it into text. This is usually more
+                accurate for names and unusual words, but it is the one place
+                the app sends audio away from this PC. The new text replaces the
+                call’s transcript, and the transcript made on this PC is kept as
+                a backup file. Nothing is sent unless you press that button and
+                agree.
+              </p>
+              <label for="stt-key">Your OpenAI API key</label>
+              <input id="stt-key" type="password" autocomplete="off" />
+              <label class="check">
+                <input id="stt-on" type="checkbox" />
+                I understand, and I allow sending a call’s audio to my OpenAI
+                account when I press that button
+              </label>
+              <div class="actions">
+                <button id="stt-save" type="button">Save</button>
+                <button id="stt-remove" type="button" hidden>
+                  Remove the key
+                </button>
+              </div>
+              <p id="stt-status" class="note" role="status"></p>
+            </div>
+          </div>
+          <p id="settings-status" class="note" role="status"></p>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="consent" aria-labelledby="consent-title">
+      <form method="dialog">
+        <h2 id="consent-title">Before you record</h2>
+        <p>
+          Tell everyone on the call that you are recording. In many places the
+          law requires everyone's agreement, and it differs from country to
+          country and state to state.
+        </p>
+        <p>
+          The recording stays on this PC. Nothing is sent anywhere. A red
+          "Recording" light shows while it is running.
+        </p>
+        <div class="buttons">
+          <button value="cancel" type="submit">Cancel</button>
+          <button value="agree" type="submit" class="primary">
+            I will tell them, start
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/renderer.ts"></script>
+  </body>
+</html>

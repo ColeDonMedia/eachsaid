@@ -1,0 +1,828 @@
+/* Paper transcript (DESIGN.md): warm paper, serif text, thin rules, no shadows.
+   Colours come from DESIGN.md; change them there first. */
+:root {
+  --color-background: #fafaf9;
+  --color-surface: #ffffff;
+  --color-text: #0c0a09;
+  --color-muted: #475569;
+  --color-accent: #1c1917;
+  --color-accent-hover: #44403c;
+  --color-on-accent: #ffffff;
+  --color-secondary: #44403c;
+  --color-highlight: #a16207;
+  --color-highlight-soft: #fdf6e3;
+  --color-border: #d6d3d1;
+  --color-input-border: #98908b;
+  --color-focus: #1c1917;
+  --color-error: #dc2626;
+  --color-warning-text: #5c3b00;
+  --font-body: 'Crimson Pro', Georgia, 'Times New Roman', serif;
+  --font-heading: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --radius: 4px;
+  --duration-fast: 120ms;
+}
+
+/* Dark follows the Windows setting (DESIGN.md "Dark theme"). The captions
+   window keeps its own colours, and naming a colour scheme there could paint
+   its see-through background solid. */
+html:has(body:not(.bar)) {
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #141312;
+    --color-surface: #21201f;
+    --color-text: #f0f0ef;
+    --color-muted: #b5b2b0;
+    --color-accent: #a3978f;
+    --color-accent-hover: #bfb5ae;
+    --color-on-accent: #141312;
+    --color-secondary: #aba6a0;
+    --color-highlight: #f8b554;
+    --color-highlight-soft: #2b2315;
+    --color-border: #333231;
+    --color-input-border: #6e6c6a;
+    --color-focus: #afa49d;
+    --color-error: #e87272;
+    --color-warning-text: #fbdca8;
+  }
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 1.0625rem; /* 17 px: Crimson Pro runs small */
+  line-height: 1.5;
+  margin: 0;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+/* Keep running text to about 65–75 characters a line (not in the subtitle bar). */
+body:not(.bar) p {
+  max-width: 29em;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 2.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.lead {
+  color: var(--color-muted);
+}
+
+button {
+  font: inherit;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-input-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease-out;
+}
+
+button:hover {
+  background: var(--color-background);
+  border-color: var(--color-accent);
+}
+
+button.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+button.primary.stop {
+  background: var(--color-error);
+  border-color: var(--color-error);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.light {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.light[hidden] {
+  display: none;
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-error);
+}
+
+.timer {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--color-highlight);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  color: var(--color-warning-text);
+  background: var(--color-highlight-soft);
+}
+
+.warning[hidden] {
+  display: none;
+}
+
+.note {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+dialog {
+  max-width: 30rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+dialog::backdrop {
+  background: rgba(12, 10, 9, 0.35);
+}
+
+dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.captions {
+  margin: 1.2rem 0;
+}
+
+.captions h2 {
+  font-size: 1.4rem;
+  margin: 0 0 0.4rem;
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  max-height: min(22rem, 50vh);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.lines:empty {
+  display: none;
+}
+
+.lines:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 4.2rem 4.2rem 1fr;
+  gap: 0.4rem;
+  padding: 0.3rem 0.2rem;
+  line-height: 1.4;
+}
+
+.line .who {
+  font-weight: 600;
+}
+
+.line.you .who {
+  color: var(--color-text);
+}
+
+.line.others .who {
+  color: var(--color-highlight);
+}
+
+.line .when {
+  white-space: nowrap;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+body.recording .lead {
+  display: none;
+}
+
+/* Words still being recognised: italic, not colour alone, marks them. */
+.line.live .said {
+  font-style: italic;
+  color: var(--color-muted);
+}
+
+/* Captions window: see-through except the box of words, like video captions. */
+.bar-root {
+  display: none;
+}
+
+body.bar {
+  margin: 0;
+  max-width: none;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body.bar .app {
+  display: none;
+}
+
+body.bar .bar-root {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100vh;
+  font-family: system-ui, sans-serif;
+  font-size: 1.6rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+body.bar[data-anchor='top'] .bar-root {
+  justify-content: flex-start;
+}
+
+/* Dark by default. 0.82 black keeps white text at 7:1 over a white video. */
+.cap-box {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-block: 2.25rem 0.25rem;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid transparent; /* an edge in high-contrast mode */
+  border-radius: 6px;
+  --cap-bg: rgb(0 0 0 / 0.82);
+  --cap-text: #ffffff;
+  --cap-mark: #fcd34d;
+  background: var(--cap-bg);
+  color: var(--cap-text);
+}
+
+body.bar[data-anchor='top'] .cap-box {
+  margin-block: 0.25rem 2.25rem;
+}
+
+body.bar[data-theme='light'] .cap-box {
+  --cap-bg: rgb(250 250 247 / 0.95);
+  --cap-text: #1c1917;
+  --cap-mark: #7c4a00;
+}
+
+body.bar[data-theme='contrast'] .cap-box {
+  --cap-bg: #000000;
+  --cap-text: #ffff00;
+  --cap-mark: #ffffff;
+}
+
+/* Nothing to say: nothing on screen (unless the keyboard is in the box). */
+.cap-box.empty:not(:focus-within) {
+  opacity: 0;
+}
+
+.bar-line {
+  margin: 0.1rem 0;
+}
+
+.bar-who {
+  font-size: 0.75em;
+  font-weight: 700;
+}
+
+.bar-line.others .bar-who {
+  color: var(--cap-mark);
+}
+
+/* Pinned question above the captions. */
+.bar-pin {
+  margin: 0.1rem 0 0.3rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--cap-mark);
+}
+
+.bar-pin-label {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--cap-mark);
+}
+
+/* Controls appear over the box only when pointed at or tabbed to. */
+.cap-controls {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 100%;
+  display: flex;
+  gap: 0.25rem;
+  opacity: 0;
+}
+
+body.bar[data-anchor='top'] .cap-controls {
+  bottom: auto;
+  top: 100%;
+}
+
+.cap-box:hover .cap-controls,
+.cap-box:focus-within .cap-controls {
+  opacity: 1;
+}
+
+.bar-button {
+  margin-inline-start: 0.5rem;
+  min-height: 1.75rem; /* at least 24 px to hit */
+  padding: 0 0.6rem;
+  font: inherit;
+  font-size: 0.6em;
+  color: var(--cap-text);
+  background: var(--cap-bg);
+  border: 1px solid var(--cap-text);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Outranks the app's own button:hover, whose page colour would otherwise sit
+   behind caption-coloured text. */
+.bar-button:hover {
+  background: var(--cap-bg);
+  border-color: var(--cap-mark);
+}
+
+.cap-mover {
+  cursor: move;
+  touch-action: none;
+}
+
+.bar-button:focus-visible {
+  outline: 3px solid var(--cap-mark);
+  outline-offset: 1px;
+  /* A dark ring around the yellow one, so it shows over a white video. */
+  box-shadow: 0 0 0 6px var(--cap-bg);
+}
+
+.hint {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+/* The screens: a side column with the three of them, and one shown beside it. */
+.app {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 40rem);
+  gap: 2rem;
+  justify-content: center;
+  padding: 0 1.5rem;
+}
+
+.side {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding-block: 1.5rem;
+}
+
+main {
+  padding-block: 1.5rem 3rem;
+}
+
+h1:focus {
+  outline: none; /* focused by the app, not a control */
+}
+
+h1:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.side nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.side nav button {
+  min-height: 2.75rem;
+  text-align: start;
+  border-color: transparent;
+  background: transparent;
+}
+
+/* Where you are: filled and bold, so it is not colour alone. */
+.side nav button[aria-current],
+.parts button[aria-current] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+[data-panel] h2 {
+  font-size: 1.5rem;
+  margin: 0.5rem 0;
+}
+
+#call-title {
+  font-size: 1.5rem;
+}
+
+.help summary {
+  cursor: pointer;
+  padding-block: 0.6rem;
+}
+
+.help summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.parts button {
+  padding-inline: 0.75rem;
+}
+
+/* The transcript is what an opened call is for, so the page scrolls it, not a
+   small box of its own. */
+#call-lines {
+  max-height: none;
+}
+
+.danger {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Narrow window or large zoom: the three screens go across the top. */
+@media (max-width: 40rem) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 1rem;
+  }
+  .side {
+    position: static;
+    padding-block: 1rem 0;
+  }
+  .side nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.library form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.library form[hidden] {
+  display: none;
+}
+
+.library label {
+  flex-basis: 100%;
+}
+
+.library input[type='search'] {
+  flex: 1 1 12rem;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.calls {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.calls li button,
+.lines li.line-item button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.3rem;
+}
+
+.calls li button {
+  border-color: var(--color-border);
+  padding: 0.75rem 1rem;
+}
+
+.calls li button:hover {
+  border-color: var(--color-input-border);
+}
+
+.lines li.line-item button {
+  border: 0;
+  background: transparent;
+  padding: 0.3rem 0.4rem;
+}
+
+#call-audio {
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+main .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.library form#speaker-names {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+#speaker-fields {
+  align-self: stretch;
+}
+
+.speaker-row {
+  margin: 0 0 1.25rem;
+}
+
+#voice-list {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+#voice-list li {
+  margin: 0 0 0.5rem;
+}
+
+.speaker-row button {
+  margin: 0.5rem 0.5rem 0 0;
+}
+
+.speaker-row label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.speaker-row input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 24rem;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius);
+}
+
+.field {
+  margin: 0.75rem 0;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.field select + label {
+  margin-top: 0.75rem;
+}
+
+.field select {
+  font: inherit;
+  padding: 0.5rem;
+  min-width: 14rem;
+  max-width: 100%;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+#folder-current {
+  overflow-wrap: anywhere;
+}
+
+#local-summary {
+  margin: 1.25rem 0;
+}
+
+#analysis h3 {
+  margin: 0.8rem 0 0.3rem;
+}
+
+#analysis .meta {
+  display: block;
+  margin: 0 0.4rem 0.5rem;
+  font-size: 0.95rem;
+  color: var(--color-muted);
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.6rem 0;
+}
+
+.check:has(input:disabled) {
+  color: var(--color-muted);
+}
+
+.check input {
+  margin-top: 0.25rem;
+  accent-color: var(--color-accent);
+}
+
+#corrections,
+#cloud-key,
+#stt-key {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-sizing: border-box;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+
+/* Caption text size, chosen in Settings. */
+body.bar[data-size='large'] .bar-root {
+  font-size: 2.1rem;
+}
+body.bar[data-size='huge'] .bar-root {
+  font-size: 2.6rem;
+}
+
+/* Keyboard users jump past the controls straight to the main content. */
+.skip-link {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Comfortable targets (well over the 24 px WCAG minimum). */
+main button,
+main select,
+main input[type='search'],
+main input[type='text'],
+main input[type='password'] {
+  min-height: 2.75rem;
+}
+
+/* Windows high-contrast mode: let the system choose colours, keep focus visible. */
+@media (forced-colors: active) {
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  .lines:focus-visible {
+    outline: 3px solid Highlight;
+  }
+  button[aria-current] {
+    border: 3px solid Highlight;
+  }
+  .dot {
+    background: CanvasText;
+  }
+}
+body.bar .skip-link {
+  display: none;
+}
+
+/* Read by screen readers, invisible on screen. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Long folder paths and words wrap instead of forcing sideways scrolling (WCAG 1.4.10). */
+body:not(.bar) {
+  overflow-wrap: anywhere;
+}
+select,
+input {
+  max-width: 100%;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-family: var(--font-heading);
+  font-size: 1.7rem;
+  font-weight: 600;
+}
+
+/* One click selects a whole web address, ready to copy. */
+.copy {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* One message line serves every settings group, so keep it in the window:
+   below a long group it would report a change nobody sees. */
+#settings-status {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  background: var(--color-background);
+}
+
+#settings-status:not(:empty) {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+html {
+  scroll-padding-block-end: 5rem;
+}

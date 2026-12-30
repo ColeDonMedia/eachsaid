@@ -1,0 +1,52 @@
+{
+  "name": "eachsaid",
+  "productName": "EachSaid",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free Windows app that records call audio and shows live subtitles, all on your own PC",
+  "keywords": [],
+  "license": "MIT",
+  "main": ".vite/build/main.cjs",
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "release": "electron-forge release",
+    "lint": "oxlint && oxfmt --check",
+    "lint:fix": "oxlint --fix && oxfmt --write",
+    "typecheck": "tsc --noEmit",
+    "a11y": "node scripts/a11y-audit.cjs",
+    "test": "vitest --run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.1.2",
+    "@electron-forge/maker-deb": "^8.1.2",
+    "@electron-forge/maker-rpm": "^8.1.2",
+    "@electron-forge/maker-squirrel": "^8.1.2",
+    "@electron-forge/maker-zip": "^8.1.2",
+    "@electron-forge/plugin-fuses": "^8.1.2",
+    "@electron-forge/plugin-vite": "^8.1.2",
+    "@electron/fuses": "^2.1.3",
+    "@fontsource/cormorant-garamond": "5.3.1",
+    "@fontsource/crimson-pro": "5.3.1",
+    "@playwright/test": "1.65.1",
+    "@types/electron-squirrel-startup": "^1.0.2",
+    "axe-core": "^4.14.1",
+    "electron": "45.5.0",
+    "oxfmt": "^0.41.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "electron-squirrel-startup": "^1.0.1",
+    "sherpa-onnx-node": "2.0.4",
+    "sherpa-onnx-win-x64": "2.0.4"
+  },
+  "author": "EachSaid contributors",
+  "overrides": {
+    "tar": "8.2.3",
+    "tinypool": "2.1.2"
+  }
+}
