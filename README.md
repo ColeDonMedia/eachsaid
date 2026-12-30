@@ -5,10 +5,35 @@
 
 # EachSaid
 
+**An accessibility-first captioning app for video meetings**, made for people
+who are Deaf or hard of hearing, or who find fast calls hard to follow or take
+notes in.
+
 A free, open-source Windows app that records a call's audio and writes live
 captions and a saved transcript while you talk. It works with Zoom, Google
 Meet, Microsoft Teams and any other program that plays the call through your
 speakers or headphones.
+
+## Accessibility
+
+- **Live captions over your meeting**, on your own PC, without the host having
+  to turn anything on.
+- **Make them readable:** three text sizes, and light-on-dark, dark-on-light or
+  yellow-on-black colours. Move the caption bar where you want it.
+- **Questions stay on screen**, so you can answer without losing your place.
+- **Read it again later:** searchable transcripts, and playback from any line.
+- **Keyboard friendly**, with shortcuts that work from inside your meeting app.
+
+**What to know before relying on it:** captions are automatic and make mistakes,
+especially with names, accents, crosstalk or poor sound, and cover English only.
+Automated accessibility checks pass, but it has not yet been tested by
+screen-reader users or other disabled people, and it is not certified against
+the ADA or WCAG. It does not replace a human captioner (CART), an interpreter,
+or an accommodation your employer, school or meeting host should provide. If
+something is hard to use, please
+[open an issue](https://github.com/ColeDonMedia/eachsaid/issues).
+
+## Features
 
 - **Audio only, English only.** No video is recorded.
 - **Recognised on your PC.** The speech engine runs locally. No account, no
