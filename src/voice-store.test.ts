@@ -93,6 +93,11 @@ describe('a voices file that cannot be opened', () => {
 });
 
 describe('a voices file that cannot be opened', () => {
+  it('says when one person could not be forgotten', () => {
+    fs.mkdirSync(file);
+    expect(forgetVoice(file, cipher, 'Ann Example')).toBe(false);
+  });
+
   it('is not called damaged when it cannot even be read', () => {
     fs.mkdirSync(file);
     expect(voicesUnreadable(file, cipher)).toBe(false);

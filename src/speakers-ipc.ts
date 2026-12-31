@@ -277,7 +277,8 @@ export function setupSpeakers(
     );
     if (!ok) return voiceStatus();
     if (name === null) forgetAllVoices(voiceFile());
-    else forgetVoice(voiceFile(), cipher, name);
+    else if (!forgetVoice(voiceFile(), cipher, name))
+      return { ...voiceStatus(), failed: true };
     return voiceStatus();
   });
 

@@ -23,6 +23,7 @@ export type VoiceStatus = {
   encryptionAvailable: boolean;
   names: string[];
   unreadable?: boolean;
+  failed?: boolean; // a "forget" that could not be carried out
 };
 
 type Suggestion = { speaker: number; name: string };

@@ -77,14 +77,20 @@ export function rememberVoice(
   return true;
 }
 
-export function forgetVoice(file: string, cipher: Cipher, name: string): void {
+// False when the file cannot be opened: the voiceprint is then still in it.
+export function forgetVoice(
+  file: string,
+  cipher: Cipher,
+  name: string,
+): boolean {
   const voices = load(file, cipher);
-  if (!voices) return;
+  if (!voices) return false;
   write(
     file,
     cipher,
     voices.filter((v) => v.name !== name),
   );
+  return true;
 }
 
 export function forgetAllVoices(file: string): void {

@@ -39,3 +39,21 @@ describe('cancelling Forget all on an unreadable file', () => {
     expect(byId('voices-status').textContent).not.toContain('Forgotten');
   });
 });
+
+describe('forgetting one person when the file cannot be opened', () => {
+  it('says nothing was forgotten', async () => {
+    const byId = stubPage();
+    const status = { enabled: true, encryptionAvailable: true, names: ['Lee'] };
+    const forgetVoice = vi.fn(async () => ({
+      ...status,
+      names: [],
+      failed: true,
+    }));
+    setupVoicesUi({ voices: async () => status, forgetVoice } as never);
+    await settle();
+    await byId('voice-list').children[0].children[0].click();
+    await settle();
+    expect(forgetVoice).toHaveBeenCalledWith('Lee');
+    expect(byId('voices-status').textContent).toContain('Not forgotten');
+  });
+});

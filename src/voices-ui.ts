@@ -38,7 +38,10 @@ export function setupVoicesUi(bridge: SpeakersBridge): void {
   const remove = async (name: string | null) => {
     const after = await bridge.forgetVoice(name);
     show(after);
-    if (
+    if (after?.failed) {
+      status.textContent =
+        'Not forgotten. The saved voices file could not be opened. Try again.';
+    } else if (
       after &&
       (name === null
         ? !after.names.length && !after.unreadable
