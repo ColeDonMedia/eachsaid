@@ -132,3 +132,10 @@ describe('allowRequest and network shares', () => {
     expect(allowRequest('file:////server/share/x.png', false)).toBe(false);
   });
 });
+
+describe('allowRequest in the installed app', () => {
+  it('lets nothing through to a server on this computer', () => {
+    expect(allowRequest('http://localhost:8080/', false, true)).toBe(false);
+    expect(allowRequest('ws://127.0.0.1:5173/', false, true)).toBe(false);
+  });
+});

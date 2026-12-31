@@ -59,6 +59,7 @@ if (location.hash === '#bar') {
       w.stt,
       w.localSummary,
       w.better,
+      w.settings,
     );
   if (w.localSummary) void startLocalSummarySettings(w.localSummary);
   if (w.better) void startBetterSettings(w.better);

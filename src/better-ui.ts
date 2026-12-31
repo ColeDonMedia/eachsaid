@@ -2,6 +2,7 @@
 // and the buttons on a saved call. The page decodes the recording (only it
 // can) and hands each side's sound to the main process. A run takes minutes,
 // so it carries on if the person leaves the call. Text uses textContent only.
+import { tooLong } from './playback-audio';
 import { float32ToPcm16, MAX_CALL_SECONDS } from './speaker-diarize';
 import { progressText } from './better-transcript';
 
@@ -120,9 +121,16 @@ const FAILURES: Record<string, string> = {
     'This did not work, and the transcript was not changed. The computer may be short of memory: close other programs and try again.',
 };
 
+const TOO_LONG =
+  'The call is longer than 1 hour, which is more than this can handle. The transcript was not changed.';
+
 export function setupBetterUi(
   bridge: BetterBridge,
-  current: () => { id: string; audio: Uint8Array | null } | null,
+  current: () => {
+    id: string;
+    audio: Uint8Array | null;
+    seconds?: number | null;
+  } | null,
   // The call's words changed on disk.
   onChanged: (id: string) => void,
 ) {
@@ -177,7 +185,7 @@ export function setupBetterUi(
         decoded.numberOfChannels < 2
           ? 'The recording has only one audio channel, so the two sides cannot be told apart. The transcript was not changed.'
           : decoded.duration > MAX_CALL_SECONDS
-            ? 'The call is longer than 1 hour, which is more than this can handle. The transcript was not changed.'
+            ? TOO_LONG
             : null;
       if (problem) {
         await bridge.cancel(id);
@@ -215,6 +223,12 @@ export function setupBetterUi(
         call.id,
         'The audio for this call is missing, so it cannot be improved.',
       );
+      say();
+      return;
+    }
+    // Before decoding, which holds the whole call in memory.
+    if (tooLong(call.audio.length, call.seconds ?? null)) {
+      ended.set(call.id, TOO_LONG);
       say();
       return;
     }

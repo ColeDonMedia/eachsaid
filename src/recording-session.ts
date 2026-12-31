@@ -29,7 +29,9 @@ export type StartResult =
 
 export type StopResult =
   | { ok: true; dir: string; meta: CallMeta }
-  | { ok: false };
+  // 'notes-not-written': the call ended and its audio is on disk; the next
+  // start repairs it.
+  | { ok: false; reason?: 'notes-not-written' };
 
 export class RecordingSession {
   private call: Call | null = null;
@@ -108,7 +110,11 @@ export class RecordingSession {
     if (!this.call) return { ok: false };
     const call = this.call;
     this.call = null;
-    finishCall(call, this.options.now());
-    return { ok: true, dir: call.dir, meta: readMeta(call.dir) };
+    try {
+      finishCall(call, this.options.now());
+      return { ok: true, dir: call.dir, meta: readMeta(call.dir) };
+    } catch {
+      return { ok: false, reason: 'notes-not-written' };
+    }
   }
 }

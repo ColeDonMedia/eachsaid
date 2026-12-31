@@ -53,7 +53,7 @@ export function setupCloud(
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     callback({
       cancel:
-        !allowRequest(details.url, cloudCallActive) &&
+        !allowRequest(details.url, cloudCallActive, app.isPackaged) &&
         !allowAudioRequest(details.url, isAudioUploadActive()),
     });
   });

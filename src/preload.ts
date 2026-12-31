@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('recorder', {
 // Live captions: audio goes to the speech workers, caption lines come back.
 contextBridge.exposeInMainWorld('captions', {
   start: () => ipcRenderer.invoke('captions:start'),
-  stop: () => ipcRenderer.send('captions:stop'),
+  stop: () => ipcRenderer.invoke('captions:stop'),
   sendAudio: (side: 'you' | 'others', samples: ArrayBuffer, atSec: number) =>
     ipcRenderer.send('captions:audio', side, samples, atSec),
   onMessage: (callback: (message: unknown) => void) =>
@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld('settings', {
   chooseFolder: () => ipcRenderer.invoke('settings:chooseFolder'),
   setHideFromSharing: (hide: boolean) =>
     ipcRenderer.invoke('settings:setHideFromSharing', hide),
+  setClearerPlayback: (on: boolean) =>
+    ipcRenderer.invoke('settings:setClearerPlayback', on),
   setCorrections: (typed: string) =>
     ipcRenderer.invoke('settings:setCorrections', typed),
   resetFolder: () => ipcRenderer.invoke('settings:resetFolder'),

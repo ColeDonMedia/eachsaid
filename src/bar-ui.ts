@@ -4,6 +4,7 @@
 import { CaptionBoard, type CaptionMessage } from './caption-board';
 import { newestWords, pickBarLines, pinText, QuietTimer } from './bar-lines';
 import { PinState } from './pin-state';
+import { captionTrouble } from './caption-trouble';
 import type { CaptionsBridge } from './recorder-ui';
 
 const SHOWN = 2;
@@ -128,7 +129,11 @@ export function startBar(
     swap,
     button('Hide', 'Hide captions', () => bridge?.toggle()),
   );
-  box.append(pinHost, linesHost, note, controls);
+  // Said here too: during a call this bar is often all that is on screen.
+  const trouble = document.createElement('p');
+  trouble.className = 'bar-line cap-note';
+  trouble.setAttribute('role', 'status');
+  box.append(pinHost, linesHost, trouble, note, controls);
   root.replaceChildren(heading, box);
 
   // Clicks go through the words to the video. Only the buttons take them.
@@ -151,7 +156,10 @@ export function startBar(
     note.hidden = !noting || linesHost.childElementCount > 0;
     box.classList.toggle(
       'empty',
-      note.hidden && !pin.pinned && linesHost.childElementCount === 0,
+      note.hidden &&
+        !trouble.textContent &&
+        !pin.pinned &&
+        linesHost.childElementCount === 0,
     );
     if (box.classList.contains('empty')) setOver(false);
   };
@@ -235,8 +243,16 @@ export function startBar(
       });
     requestAnimationFrame(draw);
   };
-  captions.onMessage((m: CaptionMessage) => board.handle(m));
+  captions.onError((error) => {
+    trouble.textContent = captionTrouble(error);
+    frame();
+  });
+  captions.onMessage((m: CaptionMessage) => {
+    trouble.textContent = '';
+    board.handle(m);
+  });
   captions.onReset(() => {
+    trouble.textContent = '';
     board.clear();
     pin.reset();
     quiet = true;

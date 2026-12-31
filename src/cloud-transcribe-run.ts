@@ -22,13 +22,15 @@ export async function uploadPiece(
   doFetch: typeof fetch,
   apiKey: string,
   wav: Uint8Array,
+  stop?: AbortSignal,
 ): Promise<UploadResult> {
+  const slow = AbortSignal.timeout(120_000);
   try {
     const response = await doFetch(STT_URL, {
       method: 'POST',
       headers: { authorization: `Bearer ${apiKey}` },
       body: transcriptionForm(wav),
-      signal: AbortSignal.timeout(120_000),
+      signal: stop ? AbortSignal.any([slow, stop]) : slow,
     });
     if (response.status === 401 || response.status === 403)
       return { result: 'key-rejected' };

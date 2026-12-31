@@ -73,6 +73,7 @@ export function readTranscript(dir: string): {
   }
   const board = new CaptionBoard(Number.MAX_SAFE_INTEGER);
   let damaged = 0;
+  const messages: CaptionMessage[] = [];
   const pins: string[] = [];
   for (const text of raw.split('\n')) {
     if (!text.trim()) continue;
@@ -89,15 +90,16 @@ export function readTranscript(dir: string): {
       if (fix) {
         const better = { ...fix, endSec: 0 };
         if (!isLine(better)) throw new Error('not a caption');
-        board.handle({ ...better, type: 'revised' });
+        messages.push({ ...better, type: 'revised' });
         continue;
       }
       if (!isLine(parsed)) throw new Error('not a caption');
-      board.handle({ ...parsed, type: 'final' });
+      messages.push({ ...parsed, type: 'final' });
     } catch {
       damaged++;
     }
   }
+  board.load(messages);
   // The correction list changes what is shown; the file keeps what was heard.
   const lines: SavedLine[] = board.lines.map((l) => ({
     ...l,

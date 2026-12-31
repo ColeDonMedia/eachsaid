@@ -18,7 +18,10 @@ export function setupVoicesUi(bridge: SpeakersBridge): void {
     if (on.disabled)
       status.textContent =
         'Windows encryption is not available here, so voices cannot be saved.';
-    forgetAll.hidden = voices.names.length === 0;
+    forgetAll.hidden = voices.names.length === 0 && !voices.unreadable;
+    if (voices.unreadable)
+      status.textContent =
+        'The saved voices cannot be opened. Choose Forget all voices to start again.';
     list.replaceChildren(
       ...voices.names.map((name) => {
         const item = document.createElement('li');
@@ -37,7 +40,9 @@ export function setupVoicesUi(bridge: SpeakersBridge): void {
     show(after);
     if (
       after &&
-      (name === null ? !after.names.length : !after.names.includes(name))
+      (name === null
+        ? !after.names.length && !after.unreadable
+        : !after.names.includes(name))
     ) {
       status.textContent = 'Forgotten.';
       on.focus(); // the button that had focus is gone

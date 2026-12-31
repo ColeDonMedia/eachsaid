@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appendChunk, createCall, finishCall } from './call-store';
 import {
   callDir,
+  callLength,
   deleteCall,
   deleteOldCalls,
   listCalls,
@@ -233,5 +234,14 @@ describe('deleteOldCalls dry run', () => {
     const now = new Date('2026-12-20T12:00:00Z');
     expect(deleteOldCalls(root, 30, now, null, true)).toBe(1);
     expect(listCalls(root, { offset: 0, limit: 10 }).total).toBe(2);
+  });
+});
+
+describe('callLength', () => {
+  it('is the seconds from start to end, or null when that is not known', () => {
+    makeCall('2026-12-01T10:00:00.000Z', 90, 4);
+    const [id] = fs.readdirSync(root);
+    expect(callLength(path.join(root, id))).toBe(5400);
+    expect(callLength(path.join(root, 'no-such-call'))).toBeNull();
   });
 });

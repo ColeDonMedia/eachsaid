@@ -59,7 +59,29 @@ export async function startCapture(
   // Audio only: the picture is never kept.
   display.getVideoTracks().forEach((t) => t.stop());
 
+  const contexts: AudioContext[] = [];
+  const release = () => {
+    [...mic.getTracks(), ...display.getTracks()].forEach((t) => t.stop());
+    contexts.forEach((c) => void c.close());
+  };
+  try {
+    return record(mic, display, contexts, release, onChunk, events);
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+function record(
+  mic: MediaStream,
+  display: MediaStream,
+  contexts: AudioContext[],
+  release: () => void,
+  onChunk: (bytes: ArrayBuffer) => void,
+  events: CaptureEvents,
+): Capture {
   const context = new AudioContext();
+  contexts.push(context);
   const merger = context.createChannelMerger(2);
   const side = (stream: MediaStream, channel: 0 | 1) => {
     const mono = context.createGain();
@@ -75,6 +97,7 @@ export async function startCapture(
   // workers. (ScriptProcessor is old but simple and works in Electron; an
   // AudioWorklet would need an extra file served to the page.)
   const tapContext = new AudioContext({ sampleRate: 16000 });
+  contexts.push(tapContext);
   const tapQuiet = tapContext.createGain();
   tapQuiet.gain.value = 0;
   tapQuiet.connect(tapContext.destination);
@@ -139,19 +162,19 @@ export async function startCapture(
   };
   recorder.start(CHUNK_MS);
 
+  // Asked twice (a lost device, then the failure it causes), it stops once.
+  let stopped: Promise<void> | null = null;
   return {
     stop: () =>
-      new Promise<void>((resolve) => {
+      (stopped ??= new Promise<void>((resolve) => {
         recorder.onstop = () => {
           clearInterval(silenceTimer);
-          [...mic.getTracks(), ...display.getTracks()].forEach((t) => t.stop());
-          void context.close();
-          void tapContext.close();
+          release();
           // The last piece's bytes are read asynchronously: let them go out.
           void Promise.all(pending).then(() => resolve());
         };
         if (recorder.state === 'inactive') recorder.onstop(new Event('stop'));
         else recorder.stop();
-      }),
+      })),
   };
 }

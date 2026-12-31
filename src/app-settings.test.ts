@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acknowledgeConsent, consentNeeded } from './consent';
 import {
   readAppSettings,
@@ -73,6 +73,12 @@ describe('app settings', () => {
     expect(readAppSettings(file).fixCaptions).toBe(true);
   });
 
+  it('plays saved calls clearer unless that was switched off', () => {
+    expect(readAppSettings(file).clearerPlayback).toBe(true);
+    saveAppSettings(file, { clearerPlayback: false });
+    expect(readAppSettings(file).clearerPlayback).toBe(false);
+  });
+
   it('keeps calls out of Documents by default, which OneDrive syncs', () => {
     expect(defaultCallsFolder(base)).toBe(path.join(base, 'EachSaid', 'Calls'));
   });
@@ -90,6 +96,7 @@ describe('app settings', () => {
       betterModel: null,
       fixCaptions: false,
       hideFromSharing: true,
+      clearerPlayback: true,
     });
   });
 
@@ -108,6 +115,7 @@ describe('app settings', () => {
       betterModel: null,
       fixCaptions: false,
       hideFromSharing: true,
+      clearerPlayback: true,
     });
   });
 
@@ -139,6 +147,7 @@ describe('app settings', () => {
       betterModel: null,
       fixCaptions: false,
       hideFromSharing: true,
+      clearerPlayback: true,
     });
   });
 });
@@ -210,6 +219,7 @@ describe('subtitle bar look', () => {
       betterModel: null,
       fixCaptions: false,
       hideFromSharing: true,
+      clearerPlayback: true,
     });
   });
 });
@@ -265,5 +275,25 @@ describe('choosing another calls folder', () => {
     expect(nextCallsFolder(null, 'C:\\Calls')).toBe('C:\\Calls');
     expect(nextCallsFolder('D:\\B', 'C:\\Calls')).toBe('D:\\B');
     expect(nextCallsFolder('D:\\B', 'C:\\Calls', 'E:\\T')).toBe('E:\\T');
+  });
+});
+
+describe('a settings file that cannot be read', () => {
+  it('keeps a copy of a damaged one before writing over it', () => {
+    fs.writeFileSync(file, '{broken');
+    saveAppSettings(file, { barSize: 'large' });
+    expect(fs.readFileSync(`${file}.bad`, 'utf8')).toBe('{broken');
+    expect(readAppSettings(file).barSize).toBe('large');
+  });
+
+  it('writes nothing over one that is only busy for a moment', () => {
+    saveAppSettings(file, { micDeviceId: 'mic-1' });
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+      throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    });
+    expect(() => saveAppSettings(file, { barSize: 'large' })).toThrow();
+    expect(() => acknowledgeConsent(file, new Date())).toThrow();
+    spy.mockRestore();
+    expect(readAppSettings(file).micDeviceId).toBe('mic-1');
   });
 });

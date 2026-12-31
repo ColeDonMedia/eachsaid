@@ -1,11 +1,18 @@
 // Main-process side of the calls library: lets the app's own page list calls,
 // search them and open one (transcript and audio). The page only ever sends a
 // call's folder name; callDir() refuses anything else.
+import { stopCloudUpload } from './cloud-stt-ipc';
 import { BrowserWindow, clipboard, dialog, ipcMain } from 'electron';
 import { readBookmarks } from './bookmarks';
 import fs from 'node:fs';
 import path from 'node:path';
-import { callDir, deleteCall, listCalls, searchCalls } from './call-library';
+import {
+  callLength,
+  callDir,
+  deleteCall,
+  listCalls,
+  searchCalls,
+} from './call-library';
 import { readMeta } from './call-store';
 import { exportFileName, toMarkdown, toSrt, toTxt, toVtt } from './export-call';
 import { readSpokenTranscript } from './speaker-store';
@@ -55,7 +62,12 @@ export function setupLibrary(
     } catch {
       audio = null;
     }
-    return { ...transcript, audio, marks: readBookmarks(dir) };
+    return {
+      ...transcript,
+      audio,
+      seconds: callLength(dir),
+      marks: readBookmarks(dir),
+    };
   });
 
   // Export: the person picks where to save in the system's own dialog.
@@ -148,6 +160,7 @@ export function setupLibrary(
       ? await dialog.showMessageBox(win, options)
       : await dialog.showMessageBox(options);
     if (answer.response !== 1) return 'cancelled';
+    stopCloudUpload(id); // its audio must not go on being sent
     return deleteCall(callsRoot, id, currentCallDir());
   });
 }

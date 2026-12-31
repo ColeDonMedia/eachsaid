@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readBookmarks } from './bookmarks';
 import { readMeta } from './call-store';
 import { RecordingSession } from './recording-session';
@@ -126,5 +126,29 @@ describe('marking a moment', () => {
     expect(session.mark()).toBe(65);
     session.stop();
     expect(readBookmarks(started.dir)).toEqual([65]);
+  });
+});
+
+describe('when the notes cannot be written', () => {
+  it('Stop still ends the recording and says the notes failed', () => {
+    session.acknowledgeConsent();
+    const started = session.start();
+    if (!started.ok) throw new Error('should start');
+    session.chunk(new Uint8Array(4));
+    // Writing the side file fails while a folder sits in its place.
+    fs.mkdirSync(path.join(started.dir, 'meta.json.tmp'));
+    expect(session.stop()).toEqual({ ok: false, reason: 'notes-not-written' });
+    expect(session.active).toBe(false);
+    expect(fs.statSync(path.join(started.dir, 'audio.webm')).size).toBe(4);
+  });
+
+  it('a start that fails leaves no half-made call folder', () => {
+    session.acknowledgeConsent();
+    const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+      throw new Error('disk says no');
+    });
+    expect(() => session.start()).toThrow('disk says no');
+    rename.mockRestore();
+    expect(fs.readdirSync(path.join(base, 'calls'))).toEqual([]);
   });
 });

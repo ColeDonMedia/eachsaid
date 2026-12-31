@@ -9,6 +9,7 @@ export type SettingsSnapshot = {
   autoDeleteDays: number | null;
   corrections: string;
   hideFromSharing: boolean;
+  clearerPlayback: boolean;
   savedFolder: string | null;
   activeFolder: string;
   defaultFolder: string;
@@ -31,6 +32,7 @@ export type SettingsBridge = {
   >;
   resetFolder: () => Promise<SettingsSnapshot | null>;
   setCorrections: (typed: string) => Promise<SettingsSnapshot | null>;
+  setClearerPlayback: (on: boolean) => Promise<SettingsSnapshot | null>;
 };
 
 const byId = <T extends HTMLElement>(id: string) =>
@@ -120,10 +122,27 @@ export async function startSettingsUi(bridge: SettingsBridge): Promise<void> {
   auto.value =
     current.autoDeleteDays === null ? '' : String(current.autoDeleteDays);
   let autoShown = auto.value;
-  auto.addEventListener('change', async () => {
-    const result = await bridge.setAutoDelete(
-      auto.value === '' ? null : Number(auto.value),
-    );
+  // Arrow keys change a closed list at once, so only Apply saves and asks.
+  // "Never" deletes nothing, so it is saved at once: left unsaved, calls would
+  // go on being deleted.
+  auto.addEventListener('change', () => {
+    if (auto.value === '') return void apply();
+    status.textContent =
+      auto.value === autoShown ? '' : 'Not saved yet. Press Apply.';
+  });
+  const apply = async () => {
+    // The list can move on while this saves, so report what was sent.
+    const value = auto.value;
+    const label =
+      value === '' ? '' : auto.options[auto.selectedIndex].text.toLowerCase();
+    const result = await bridge
+      .setAutoDelete(value === '' ? null : Number(value))
+      .catch(() => null);
+    if (!result) {
+      auto.value = autoShown;
+      status.textContent = 'Not changed. The setting could not be saved.';
+      return;
+    }
     if (result?.result === 'unavailable') {
       auto.value = autoShown;
       status.textContent =
@@ -135,12 +154,17 @@ export async function startSettingsUi(bridge: SettingsBridge): Promise<void> {
       status.textContent = 'Not changed. Calls are deleted only as before.';
       return;
     }
-    autoShown = auto.value;
+    autoShown = value;
+    if (auto.value !== value) {
+      status.textContent = 'Not saved yet. Press Apply.';
+      return;
+    }
     status.textContent =
-      auto.value === ''
+      value === ''
         ? 'Saved. Calls are kept until you delete them.'
-        : `Saved. Each time the app starts, calls older than ${auto.options[auto.selectedIndex].text.toLowerCase()} are deleted.`;
-  });
+        : `Saved. Each time the app starts, calls older than ${label} are deleted.`;
+  };
+  byId('auto-delete-apply').addEventListener('click', apply);
   size.addEventListener('change', () => void saveLook());
   theme.addEventListener('change', () => void saveLook());
   showFolder(current);

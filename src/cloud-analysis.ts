@@ -101,7 +101,12 @@ export function needsCloudConsent(
 
 // The app makes no internet request of its own. The one exception is the
 // cloud call, while it is running, to the one address above.
-export function allowRequest(url: string, cloudCallActive: boolean): boolean {
+// installed: the packaged app, which has no development server to talk to.
+export function allowRequest(
+  url: string,
+  cloudCallActive: boolean,
+  installed = false,
+): boolean {
   let u: URL;
   try {
     u = new URL(url);
@@ -113,6 +118,7 @@ export function allowRequest(url: string, cloudCallActive: boolean): boolean {
     return u.host === '' && !u.pathname.startsWith('//');
   }
   if (!/^(https?|wss?):$/.test(u.protocol)) return true;
-  if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
+  if (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
+    return !installed;
   return cloudCallActive && u.href === CLOUD_URL;
 }

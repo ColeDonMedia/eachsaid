@@ -32,6 +32,10 @@ export async function labelCall(
     if (!lines.some((l) => l.side === 'others'))
       return { status: 'no-speech', speakers: 0 };
     const segments = await run(workFile);
+    // "Improve this transcript" may have replaced the words meanwhile; labels
+    // are stored against line times, so they would land on the wrong lines.
+    if (JSON.stringify(readTranscript(dir).lines) !== JSON.stringify(lines))
+      return { status: 'failed', speakers: 0 };
     const file = buildSpeakerFile(lines, segments);
     const count = speakerNumbers(file).length;
     if (count === 0) return { status: 'no-speech', speakers: 0 };

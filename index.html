@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:*; media-src 'self' blob:"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EachSaid</title>
@@ -122,6 +122,22 @@
             <h2 id="call-title" tabindex="-1"></h2>
             <p id="call-problem" class="warning" role="status" hidden></p>
             <audio id="call-audio" controls hidden></audio>
+            <div id="clearer" hidden>
+              <label class="check">
+                <input
+                  id="clearer-on"
+                  type="checkbox"
+                  aria-describedby="clearer-note"
+                  checked
+                />
+                Play voices clearer
+              </label>
+              <p id="clearer-note" class="note">
+                Evens out loud and quiet voices and plays both sides in both
+                ears. The saved recording is not changed.
+              </p>
+              <p id="clearer-status" class="note" role="status"></p>
+            </div>
             <nav class="parts" data-tabs="call" aria-label="Parts of this call">
               <button
                 type="button"
@@ -147,6 +163,7 @@
                 <button id="stt-call" type="button" hidden>
                   Re-transcribe with OpenAI (sends this call’s audio)
                 </button>
+                <button id="stt-stop" type="button" hidden>Stop sending</button>
               </div>
               <p id="stt-call-status" class="note" role="status"></p>
               <div class="actions">
@@ -297,6 +314,13 @@
                 <option value="180">180 days</option>
                 <option value="365">1 year</option>
               </select>
+              <button
+                id="auto-delete-apply"
+                type="button"
+                aria-describedby="auto-delete-note"
+              >
+                Apply automatic delete
+              </button>
               <p id="auto-delete-note" class="note">
                 Checked each time the app starts. It deletes the audio and the
                 transcript of calls this app recorded, and cannot be undone.

@@ -1,7 +1,7 @@
 {
   "name": "eachsaid",
   "productName": "EachSaid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Free Windows app that records call audio and shows live subtitles, all on your own PC",
   "keywords": [],

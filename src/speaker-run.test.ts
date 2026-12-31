@@ -72,6 +72,23 @@ describe('labelCall', () => {
     expect(result).toEqual({ status: 'no-speech', speakers: 0 });
   });
 
+  it('saves nothing when the transcript was replaced during the run', async () => {
+    const result = await labelCall(dir, async () => {
+      fs.writeFileSync(
+        path.join(dir, 'transcript.jsonl'),
+        JSON.stringify({
+          side: 'others',
+          text: 'Better words',
+          startSec: 1,
+          endSec: 9,
+        }) + '\n',
+      );
+      return segments;
+    });
+    expect(result).toEqual({ status: 'failed', speakers: 0 });
+    expect(readSpeakers(dir)).toBeNull();
+  });
+
   it('limits the call length to one hour of audio', () => {
     expect(MAX_CALL_SECONDS).toBe(3600);
   });

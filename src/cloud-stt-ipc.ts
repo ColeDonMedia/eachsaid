@@ -43,6 +43,16 @@ let uploadActive = false;
 // only while one piece is being sent.
 export const isAudioUploadActive = () => uploadActive;
 
+let job: { id: string; pieces: TranscribedPiece[] } | null = null;
+let sending: AbortController | null = null;
+
+// Forgets the upload and cuts off the piece on its way.
+export function stopCloudUpload(id?: string): void {
+  if (id !== undefined && job?.id !== id) return;
+  job = null;
+  sending?.abort();
+}
+
 export function setupCloudStt(
   callsRoot: string,
   isOwnPage: (url: string) => boolean,
@@ -55,8 +65,6 @@ export function setupCloudStt(
     hasKey: hasKey(),
     encryptionAvailable: safeStorage.isEncryptionAvailable(),
   });
-  let job: { id: string; pieces: TranscribedPiece[] } | null = null;
-
   ipcMain.handle('stt:status', (event) => (trusted(event) ? status() : null));
 
   // key: a string stores it, null removes it (and turns the feature off),
@@ -77,6 +85,7 @@ export function setupCloudStt(
       dataFile(FLAG),
       JSON.stringify({ enabled: enabled === true && hasKey() }),
     );
+    if (!status().enabled) stopCloudUpload();
     return { result: 'saved', ...status() };
   });
 
@@ -108,6 +117,9 @@ export function setupCloudStt(
       ? await dialog.showMessageBox(win, options)
       : await dialog.showMessageBox(options);
     if (answer.response !== 1) return 'cancelled';
+    // The popup can stay up for a long time, so ask again.
+    if (!status().enabled) return 'off';
+    if (!target(id)) return 'failed';
     if (job) return 'busy';
     job = { id: id as string, pieces: [] };
     return 'ok';
@@ -123,6 +135,11 @@ export function setupCloudStt(
       endSec: unknown,
       bytes: unknown,
     ) => {
+      // Said first: switching off has already dropped the upload.
+      if (trusted(event) && !status().enabled) {
+        stopCloudUpload();
+        return { result: 'off' };
+      }
       if (
         !trusted(event) ||
         !job ||
@@ -135,12 +152,19 @@ export function setupCloudStt(
         job.pieces.length >= MAX_PIECES
       )
         return { result: 'failed' };
+      // Each piece is a new send, so the call must still be there.
+      if (!target(id)) {
+        stopCloudUpload();
+        return { result: 'failed' };
+      }
       let apiKey: string;
       try {
         apiKey = safeStorage.decryptString(fs.readFileSync(dataFile(KEY)));
       } catch {
         return { result: 'no-key' };
       }
+      const mine = job;
+      sending = new AbortController();
       uploadActive = true;
       let answer;
       try {
@@ -148,12 +172,15 @@ export function setupCloudStt(
           net.fetch as unknown as typeof fetch,
           apiKey,
           new Uint8Array(bytes),
+          sending.signal,
         );
       } finally {
         uploadActive = false;
+        sending = null;
       }
+      if (job !== mine) return { result: status().enabled ? 'stopped' : 'off' };
       if (answer.result === 'ok')
-        job.pieces.push({ side, startSec, endSec, text: answer.text });
+        mine.pieces.push({ side, startSec, endSec, text: answer.text });
       return { result: answer.result };
     },
   );
@@ -174,7 +201,7 @@ export function setupCloudStt(
   });
 
   ipcMain.handle('stt:abort', (event, id: unknown) => {
-    if (trusted(event) && job?.id === id) job = null;
+    if (trusted(event) && typeof id === 'string') stopCloudUpload(id);
     return true;
   });
 }

@@ -21,6 +21,8 @@ export function setupCaptions(
   currentCallDir: () => string | null = () => null,
 ): {
   stopAll: () => void;
+  // The call ended without the page saying so.
+  stopCall: () => void;
 } {
   const trusted = (
     event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent,
@@ -143,13 +145,17 @@ export function setupCaptions(
     }
   });
 
-  ipcMain.on('captions:stop', (event) => {
+  // Answers once the last spoken words are saved, so the call can be closed.
+  ipcMain.handle('captions:stop', async (event) => {
     if (!trusted(event)) return;
-    speech.stop();
-    fixer.stop();
+    if (await speech.finish(3000)) fixer.stop();
   });
 
   return {
+    stopCall: () => {
+      speech.stop();
+      fixer.stop();
+    },
     stopAll: () => {
       speech.quit();
       fixer.stop();

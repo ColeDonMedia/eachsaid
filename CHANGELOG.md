@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 (2026-12-31)
+
+- "Play voices clearer": saved calls of up to 1 hour play with quiet and loud voices evened out. On by default; switch it off under the player.
+- Recording: Ctrl+R can no longer reload the window mid-call, closing the window during a call asks first, opening a second copy just shows the first, and Stop keeps the last words spoken.
+- If captions stop working during a call they restart, or say so. Lines that only sounded alike are no longer hidden as echo.
+- Results can no longer land on the wrong call, and switching cloud off or deleting a call stops the upload.
+- A damaged settings file is kept as a copy instead of being wiped. A day choice for automatic delete is saved only by its Apply button; "Never" saves at once. Calls over 1 hour are refused before being loaded.
+- The app says when another program holds a keyboard shortcut, keeps accented letters in summaries, and keeps your place in the list of lines.
+- The close question no longer pauses captions. A saved-voices file that cannot be opened can be forgotten. If the window crashes mid-call, you are told the recording stopped.
+
 ## Ready-to-share tidy-up (2026-12-29)
 
 - Choosing a speech model now warns you if its files are not the ones EachSaid was tested with.

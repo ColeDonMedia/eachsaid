@@ -42,20 +42,33 @@ function callFolders(root: string): string[] {
     .reverse();
 }
 
+function seconds(startedAt: string, endedAt?: string | null): number | null {
+  const startMs = Date.parse(startedAt);
+  const endMs = endedAt ? Date.parse(endedAt) : NaN;
+  return Number.isFinite(startMs) && Number.isFinite(endMs)
+    ? Math.round((endMs - startMs) / 1000)
+    : null;
+}
+
+// How long one saved call ran, or null when that was never written down.
+export function callLength(dir: string): number | null {
+  try {
+    const meta = readMeta(dir);
+    return seconds(meta.startedAt, meta.endedAt);
+  } catch {
+    return null;
+  }
+}
+
 function summarise(root: string, id: string): CallSummary {
   const dir = path.join(root, id);
   const audioMissing = !fs.existsSync(path.join(dir, 'audio.webm'));
   try {
     const meta = readMeta(dir);
-    const startMs = Date.parse(meta.startedAt);
-    const endMs = meta.endedAt ? Date.parse(meta.endedAt) : NaN;
     return {
       id,
       startedAt: meta.startedAt,
-      durationSec:
-        Number.isFinite(startMs) && Number.isFinite(endMs)
-          ? Math.round((endMs - startMs) / 1000)
-          : null,
+      durationSec: seconds(meta.startedAt, meta.endedAt),
       audioBytes: meta.audioBytes,
       status: meta.status,
       ...(audioMissing ? { problem: 'The audio file is missing.' } : {}),

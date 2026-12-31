@@ -11,8 +11,13 @@ export type CaptionMessage = Span & {
   side: Side;
 };
 
-const ECHO_WINDOW_SEC = 6; // speaker sound reaches the microphone within this
-const ECHO_OVERLAP = 0.6; // share of a You line's words found on the other side
+// Speaker sound reaches the microphone while the other side is still talking,
+// give or take how the two recognisers cut their lines.
+const ECHO_SLACK_SEC = 1;
+const ECHO_TOGETHER = 0.5; // share of a You line's time the other side was talking
+// Share of a You line's words heard from the other side in the same order. High,
+// because a real answer often reuses most of the question's words.
+const ECHO_OVERLAP = 0.75;
 const ECHO_MIN_WORDS = 3; // "yes", "okay" are never judged as echoes
 // Live lines end at a pause or the 15 s forced cut. A longer line is a cloud
 // transcript piece (about a minute): two people's minutes always share most
@@ -26,30 +31,69 @@ const words = (text: string) =>
     .split(/\s+/)
     .filter(Boolean);
 
-// True when most of a You line's words were also heard from the other side at
-// about the same time. Works on text, because acoustic echo can't be tested here.
-export function isEcho(you: Span, others: Span[]): boolean {
-  if (you.endSec - you.startSec > ECHO_MAX_LINE_SEC) return false;
-  const mine = words(you.text);
-  if (mine.length < ECHO_MIN_WORDS) return false;
-  const pool = new Map<string, number>();
-  for (const other of others) {
-    if (
-      other.endSec < you.startSec - ECHO_WINDOW_SEC ||
-      other.startSec > you.endSec + ECHO_WINDOW_SEC
-    )
-      continue;
-    for (const w of words(other.text)) pool.set(w, (pool.get(w) ?? 0) + 1);
-  }
-  let found = 0;
-  for (const w of mine) {
-    const left = pool.get(w) ?? 0;
-    if (left > 0) {
-      found++;
-      pool.set(w, left - 1);
+// How many of `mine` appear in `theirs` in the same order.
+function inOrder(mine: string[], theirs: string[]): number {
+  const best = Array.from({ length: theirs.length + 1 }, () => 0);
+  for (const word of mine) {
+    let diagonal = 0;
+    for (let i = 1; i <= theirs.length; i++) {
+      const above = best[i];
+      best[i] =
+        word === theirs[i - 1] ? diagonal + 1 : Math.max(above, best[i - 1]);
+      diagonal = above;
     }
   }
-  return found / mine.length >= ECHO_OVERLAP;
+  return best[theirs.length];
+}
+
+// True when a You line is nearly word for word what the other side was saying at
+// the same moment. Works on text, because acoustic echo can't be tested here.
+// A missed echo only shows a line twice; a wrong one hides what the user said.
+export function isEcho(you: Span, others: Span[]): boolean {
+  const length = you.endSec - you.startSec;
+  if (length > ECHO_MAX_LINE_SEC) return false;
+  const mine = words(you.text);
+  if (mine.length < ECHO_MIN_WORDS) return false;
+  const near = others
+    .filter(
+      (o) =>
+        o.endSec + ECHO_SLACK_SEC > you.startSec &&
+        o.startSec - ECHO_SLACK_SEC < you.endSec,
+    )
+    .sort((a, b) => a.startSec - b.startSec);
+  if (near.length === 0) return false;
+  let together = 0;
+  let upTo = you.startSec;
+  for (const o of near) {
+    const from = Math.max(upTo, o.startSec - ECHO_SLACK_SEC);
+    const to = Math.min(you.endSec, o.endSec + ECHO_SLACK_SEC);
+    if (to > from) {
+      together += to - from;
+      upTo = to;
+    }
+  }
+  if (together < length * ECHO_TOGETHER) return false;
+  const theirs = near.flatMap((o) => words(o.text));
+  return inOrder(mine, theirs) >= mine.length * ECHO_OVERLAP;
+}
+
+// Picks the lines that could overlap a span, without reading the whole call.
+function nearby(sorted: Span[], longest: number) {
+  const firstAtOrAfter = (sec: number) => {
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (sorted[mid].startSec < sec) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  };
+  return (span: Span) =>
+    sorted.slice(
+      firstAtOrAfter(span.startSec - ECHO_SLACK_SEC - longest),
+      firstAtOrAfter(span.endSec + ECHO_SLACK_SEC),
+    );
 }
 
 export class CaptionBoard {
@@ -67,13 +111,26 @@ export class CaptionBoard {
   constructor(private readonly maxLines = 500) {}
 
   handle(message: CaptionMessage): void {
+    if (!this.apply(message)) return;
+    this.recompute();
+    this.onChange?.();
+  }
+
+  // A whole saved call at once: echoes are checked once at the end.
+  load(messages: CaptionMessage[]): void {
+    for (const message of messages) this.apply(message);
+    this.recompute();
+    this.onChange?.();
+  }
+
+  private apply(message: CaptionMessage): boolean {
     const { type, side, text, startSec, endSec } = message;
     const line: CaptionLine = { side, text, startSec, endSec };
     if (type === 'revised') {
       const old = this.finals.findIndex(
         (l) => l.side === side && l.startSec === startSec,
       );
-      if (old < 0 || !text.trim()) return;
+      if (old < 0 || !text.trim()) return false;
       const before = this.finals[old];
       this.finals[old] = { ...before, text };
       this.heard.set(this.finals[old], this.heard.get(before) ?? before.text);
@@ -90,8 +147,7 @@ export class CaptionBoard {
         }
       }
     }
-    this.recompute();
-    this.onChange?.();
+    return true;
   }
 
   clear(): void {
@@ -107,13 +163,19 @@ export class CaptionBoard {
       .filter((l) => l.side === 'others')
       .map(asHeard);
     if (this.rawPartials.others) others.push(this.rawPartials.others);
+    others.sort((x, y) => x.startSec - y.startSec);
+    const longest = others.reduce(
+      (most, o) => Math.max(most, o.endSec - o.startSec),
+      0,
+    );
+    const near = nearby(others, longest);
     this.lines = this.finals.filter(
-      (l) => l.side === 'others' || !isEcho(asHeard(l), others),
+      (l) => l.side === 'others' || !isEcho(asHeard(l), near(l)),
     );
     const you = this.rawPartials.you;
     this.partials = {
       others: this.rawPartials.others,
-      you: you && !isEcho(you, others) ? you : undefined,
+      you: you && !isEcho(you, near(you)) ? you : undefined,
     };
     if (!this.partials.others) delete this.partials.others;
     if (!this.partials.you) delete this.partials.you;

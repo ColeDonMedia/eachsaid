@@ -26,8 +26,11 @@ let freshTracks: (() => Record<Side, LiveTrack>) | null = null;
 
 type Reset = { type: 'reset'; call: number };
 let call = 0;
+type Incoming = Start | Audio | Reset | Flush;
 
-process.parentPort.on('message', (event: { data: Start | Audio | Reset }) => {
+type Flush = { type: 'flush' };
+
+process.parentPort.on('message', (event: { data: Incoming }) => {
   const msg = event.data;
   try {
     if (msg.type === 'start') {
@@ -78,6 +81,10 @@ process.parentPort.on('message', (event: { data: Start | Audio | Reset }) => {
     } else if (msg.type === 'reset') {
       call = msg.call;
       if (freshTracks) tracks = freshTracks();
+    } else if (msg.type === 'flush') {
+      tracks?.you.flush();
+      tracks?.others.flush();
+      process.parentPort.postMessage({ type: 'flushed', call });
     } else if (msg.type === 'audio' && tracks) {
       tracks[msg.side].feed(new Float32Array(msg.samples), msg.atSec);
     }

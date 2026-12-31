@@ -1,6 +1,7 @@
 // The "Past calls" part of the window: a paged list, a search across all
 // transcripts, and one call opened beside its audio player. Every piece of
 // text, including what was said in a call, is set with textContent only.
+import { keepFocus } from './keep-focus';
 import { formatElapsed } from './format-time';
 import { CallPager } from './call-pager';
 import { talkTime, talkTimeText } from './talk-time';
@@ -20,11 +21,13 @@ import {
   type SpeakersBridge,
   type SpokenResult,
 } from './speakers-ui';
+import { setupPlayback, type PlaybackBridge } from './playback-ui';
 
 type Opened = {
   lines: (CaptionLine & { pinned?: boolean; speaker?: string })[];
   damaged: number;
   audio: Uint8Array | null;
+  seconds?: number | null;
   speakers?: SpokenResult['speakers'];
   marks?: number[];
 };
@@ -78,6 +81,7 @@ export async function startLibraryUi(
   sttBridge?: SttBridge,
   summaryBridge?: LocalSummaryBridge,
   betterBridge?: BetterBridge,
+  playbackBridge?: PlaybackBridge,
 ): Promise<{ reload: () => Promise<void> }> {
   const list = byId<HTMLUListElement>('call-list');
   const more = byId<HTMLButtonElement>('more-calls');
@@ -91,11 +95,12 @@ export async function startLibraryUi(
   const form = byId<HTMLFormElement>('search-form');
   const input = byId<HTMLInputElement>('search');
 
-  let audioUrl: string | null = null;
+  const playback = setupPlayback(playbackBridge);
   let openedFrom: HTMLElement | null = null;
   let openedId: string | null = null;
   let openedLines: CaptionLine[] = [];
   let openedAudio: Uint8Array | null = null;
+  let openedSeconds: number | null = null;
   const analysisBox = byId<HTMLElement>('analysis');
   const actionStatus = byId<HTMLElement>('call-action-status');
 
@@ -173,6 +178,11 @@ export async function startLibraryUi(
   const renderLines = (
     all: (CaptionLine & { pinned?: boolean; speaker?: string })[],
   ) => {
+    keepFocus(lines, () => drawLines(all));
+  };
+  const drawLines = (
+    all: (CaptionLine & { pinned?: boolean; speaker?: string })[],
+  ) => {
     lines.replaceChildren();
     for (const l of all) {
       const who = l.side === 'you' ? 'You' : (l.speaker ?? 'Others');
@@ -193,6 +203,7 @@ export async function startLibraryUi(
             ? {
                 id: openedId,
                 audio: openedAudio,
+                seconds: openedSeconds,
                 hasOthers: openedLines.some((l) => l.side === 'others'),
               }
             : null,
@@ -207,19 +218,11 @@ export async function startLibraryUi(
   const sttUi = sttBridge
     ? setupSttUi(
         sttBridge,
-        () => (openedId ? { id: openedId, audio: openedAudio } : null),
-        () => {
-          if (!openedId) return;
-          void bridge.open(openedId).then((call) => {
-            if (!call) return;
-            openedLines = call.lines;
-            renderLines(call.lines);
-            speakersUi?.show(
-              call.speakers ?? [],
-              call.lines.some((l) => l.side === 'others'),
-            );
-          });
-        },
+        () =>
+          openedId
+            ? { id: openedId, audio: openedAudio, seconds: openedSeconds }
+            : null,
+        (id) => void reread(id),
       )
     : null;
 
@@ -227,6 +230,7 @@ export async function startLibraryUi(
   // without moving focus or tabs, and drop findings made from the old words.
   const reread = async (id: string) => {
     summaryUi?.forget(id);
+    cloudDone.delete(id);
     const call = id === openedId ? await bridge.open(id) : null;
     if (!call || id !== openedId) return;
     openedLines = call.lines;
@@ -244,7 +248,10 @@ export async function startLibraryUi(
   const betterUi = betterBridge
     ? setupBetterUi(
         betterBridge,
-        () => (openedId ? { id: openedId, audio: openedAudio } : null),
+        () =>
+          openedId
+            ? { id: openedId, audio: openedAudio, seconds: openedSeconds }
+            : null,
         (id) => void reread(id),
       )
     : null;
@@ -272,21 +279,10 @@ export async function startLibraryUi(
     byId('tab-transcript').click();
     openedId = id;
     actionStatus.textContent = '';
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    audioUrl = null;
     lines.replaceChildren();
     const notes: string[] = [];
-    if (call.audio) {
-      audioUrl = URL.createObjectURL(
-        new Blob([call.audio as BlobPart], { type: 'audio/webm' }),
-      );
-      audio.src = audioUrl;
-      audio.hidden = false;
-    } else {
-      audio.removeAttribute('src');
-      audio.hidden = true;
-      notes.push('The audio for this call is missing or empty.');
-    }
+    playback.load(call.audio, call.seconds ?? null);
+    if (!call.audio) notes.push('The audio for this call is missing or empty.');
     if (call.damaged) {
       notes.push(
         `${call.damaged} saved ${call.damaged === 1 ? 'line was' : 'lines were'} damaged and left out.`,
@@ -313,6 +309,9 @@ export async function startLibraryUi(
     );
     byId('marks').hidden = marks.length === 0;
     openedAudio = call.audio;
+    openedSeconds = call.seconds ?? null;
+    const earlier = cloudDone.get(id);
+    if (earlier) showCloud(earlier);
     void sttUi?.refresh();
     void betterUi?.refresh();
     speakersUi?.show(
@@ -415,20 +414,28 @@ export async function startLibraryUi(
     );
   });
   const cloudButton = byId<HTMLButtonElement>('analyse-cloud');
+  // Paid for, so kept while the app is open and shown when its call is.
+  const cloudDone = new Map<string, CloudResult>();
+  const showCloud = (data: CloudResult) =>
+    showAnalysis(
+      data.items,
+      'Made by your own AI account from the written transcript. Every item cites a real line of the call (click to hear it); owners and dates are kept only when the words say them. The AI can still misjudge: check anything important.',
+      data.summary,
+    );
   cloudButton.addEventListener('click', async () => {
-    if (!openedId || !analysisBridge) return;
+    const id = openedId;
+    if (!id || !analysisBridge) return;
     cloudButton.disabled = true;
     actionStatus.textContent =
       'Sending the written transcript to your AI account…';
-    const answer = await analysisBridge.run(openedId);
+    const answer = await analysisBridge.run(id);
     cloudButton.disabled = false;
+    if (answer.result === 'ok' && answer.data) cloudDone.set(id, answer.data);
+    // Another call is open by now: say and show nothing about this one there.
+    if (openedId !== id) return;
     actionStatus.textContent = '';
     if (answer.result === 'ok' && answer.data) {
-      showAnalysis(
-        answer.data.items,
-        'Made by your own AI account from the written transcript. Every item cites a real line of the call (click to hear it); owners and dates are kept only when the words say them. The AI can still misjudge: check anything important.',
-        answer.data.summary,
-      );
+      showCloud(answer.data);
       return;
     }
     actionStatus.textContent =
@@ -490,9 +497,11 @@ export async function startLibraryUi(
     (openedFrom?.isConnected ? openedFrom : input).focus();
   });
 
+  let searches = 0;
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const query = input.value.trim();
+    const search = ++searches;
     results.replaceChildren();
     if (!query) {
       syncLists();
@@ -500,6 +509,8 @@ export async function startLibraryUi(
       return;
     }
     const hits = await bridge.search(query);
+    if (search !== searches) return;
+    results.replaceChildren();
     status.textContent = hits.length
       ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for "${query}".`
       : `Nothing found for "${query}".`;

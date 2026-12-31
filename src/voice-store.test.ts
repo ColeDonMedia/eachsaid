@@ -11,6 +11,7 @@ import {
   readVoices,
   rememberVoice,
   suggestName,
+  voicesUnreadable,
   type Cipher,
 } from './voice-store';
 
@@ -79,5 +80,27 @@ describe('remembered voices', () => {
   it('treats a damaged file as empty', () => {
     fs.writeFileSync(file, 'not encrypted');
     expect(readVoices(file, cipher)).toEqual([]);
+  });
+});
+
+describe('a voices file that cannot be opened', () => {
+  it('is not written over or removed', () => {
+    fs.writeFileSync(file, 'damaged');
+    expect(rememberVoice(file, cipher, 'Ann Example', [1, 0])).toBe(false);
+    forgetVoice(file, cipher, 'Ann Example');
+    expect(fs.readFileSync(file, 'utf8')).toBe('damaged');
+  });
+});
+
+describe('a voices file that cannot be opened', () => {
+  it('is not called damaged when it cannot even be read', () => {
+    fs.mkdirSync(file);
+    expect(voicesUnreadable(file, cipher)).toBe(false);
+  });
+
+  it('is reported, so it can be forgotten', () => {
+    expect(voicesUnreadable(file, cipher)).toBe(false);
+    fs.writeFileSync(file, 'not ours');
+    expect(voicesUnreadable(file, cipher)).toBe(true);
   });
 });

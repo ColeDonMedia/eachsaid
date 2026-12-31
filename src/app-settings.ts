@@ -30,6 +30,8 @@ export type AppSettings = {
   // Keep the main window out of screen sharing and capture (the captions
   // window always is, see D-007).
   hideFromSharing: boolean;
+  // Play saved calls with both voices evened out, in both ears.
+  clearerPlayback: boolean;
 };
 
 function readAll(file: string): Record<string, unknown> {
@@ -75,24 +77,49 @@ export function readAppSettings(file: string): AppSettings {
     betterModel: text(all.betterModel),
     fixCaptions: all.fixCaptions === true,
     hideFromSharing: all.hideFromSharing !== false,
+    clearerPlayback: all.clearerPlayback !== false,
   };
 }
 
-// Only the named keys change; everything else in the file (the consent
-// record) is kept. Written to a temporary file first so a crash cannot leave
-// half a file.
-export function saveAppSettings(
+// Before writing, only a missing file counts as empty. A damaged one is copied
+// aside first; one that cannot be read at all is left as it is (this throws).
+function readForWrite(file: string): Record<string, unknown> {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+  try {
+    const value = JSON.parse(raw);
+    if (value && typeof value === 'object') return value;
+  } catch {
+    // Kept below.
+  }
+  fs.copyFileSync(file, `${file}.bad`);
+  return {};
+}
+
+// Only the named keys change; everything else in the file is kept. Written to
+// a temporary file first so a crash cannot leave half a file.
+export function writeSettings(
   file: string,
-  patch: Partial<AppSettings>,
+  patch: Record<string, unknown>,
 ): void {
   const tmp = `${file}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
     tmp,
-    JSON.stringify({ ...readAll(file), ...patch }, null, 2),
+    JSON.stringify({ ...readForWrite(file), ...patch }, null, 2),
   );
   fs.renameSync(tmp, file);
 }
+
+export const saveAppSettings = (
+  file: string,
+  patch: Partial<AppSettings>,
+): void => writeSettings(file, patch);
 
 // Under the home folder, not Documents: OneDrive often syncs Documents, which
 // would copy recordings off the PC.

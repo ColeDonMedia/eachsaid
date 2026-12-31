@@ -87,11 +87,73 @@ describe('WarmWorker', () => {
     expect(got.map((m) => m.type)).toEqual(['error']);
   });
 
+  it('takes the last words before it stops listening', async () => {
+    const { warm, made, got } = setup();
+    warm.start();
+    const done = warm.finish(5000);
+    expect(made[0].sent.at(-1)).toEqual({ type: 'flush' });
+    made[0].say({ type: 'caption', call: 1 });
+    made[0].say({ type: 'flushed', call: 1 });
+    await done;
+    made[0].say({ type: 'caption', call: 1 });
+    expect(got).toEqual([{ type: 'caption', call: 1 }]);
+  });
+
+  it('gives up on the last words rather than hang Stop', async () => {
+    const { warm } = setup();
+    warm.start();
+    await warm.finish(10);
+  });
+
+  it('an old Stop that ends late does not silence the next call', async () => {
+    const { warm, made, got } = setup();
+    warm.start();
+    const done = warm.finish(10);
+    warm.start();
+    await done;
+    made[0].say({ type: 'caption', call: 2 });
+    expect(got).toEqual([{ type: 'caption', call: 2 }]);
+  });
+
+  it('restarts a worker that died, twice, then says captions stopped', () => {
+    const { warm, made, got } = setup();
+    warm.start();
+    made[0].die();
+    made[1].die();
+    made[2].die();
+    expect(made).toHaveLength(3);
+    expect(made[1].sent).toEqual([{ type: 'reset', call: 1 }]);
+    expect(got.map((m) => m.error)).toEqual([
+      'restarting',
+      'restarting',
+      'The caption engine stopped.',
+    ]);
+  });
+
   it('leaves nothing running when the app quits', () => {
     const { warm, made } = setup();
     warm.warm();
     warm.quit();
     expect(made[0].killed).toBe(true);
     expect(made).toHaveLength(1);
+  });
+});
+
+describe('two Stops close together', () => {
+  it('both finish when the last words arrive', async () => {
+    const { warm, made } = setup();
+    warm.start();
+    const first = warm.finish(60_000);
+    const second = warm.finish(60_000);
+    made[0].say({ type: 'flushed', call: 1 });
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+  });
+
+  it('says so when a newer call has started meanwhile', async () => {
+    const { warm } = setup();
+    warm.start();
+    const done = warm.finish(10);
+    warm.start();
+    expect(await done).toBe(false);
   });
 });

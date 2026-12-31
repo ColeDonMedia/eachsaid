@@ -131,7 +131,9 @@ export function setupLocalSummaryUi(
     progress = 'Starting the model…';
     refresh();
     cancel.focus();
-    const answer = await bridge.run(id, mode);
+    const answer = await bridge
+      .run(id, mode)
+      .catch(() => ({ result: 'failed', points: undefined }));
     const hadFocus = document.activeElement === cancel;
     running = null;
     refresh();

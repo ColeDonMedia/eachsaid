@@ -81,3 +81,11 @@ describe('call store', () => {
     expect(createCall(root, when).dir).not.toBe(createCall(root, when).dir);
   });
 });
+
+describe('a calls folder that cannot be read', () => {
+  it('never stops the app from starting', () => {
+    const root = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'es-')), 'f');
+    fs.writeFileSync(root, 'not a folder');
+    expect(recoverCalls(root)).toEqual([]);
+  });
+});

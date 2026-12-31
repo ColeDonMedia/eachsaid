@@ -30,6 +30,10 @@ export type RecordingIpc = {
   // Folder of the call being recorded now, or null.
   currentCallDir: () => string | null;
   callsRoot: string;
+  // Whether a call is being recorded, and ending it when the page is gone
+  // (reloaded or crashed) and can no longer press Stop.
+  isRecording: () => boolean;
+  interrupt: () => void;
   // True when a start would first ask for consent (the window must be seen).
   needsAttention: () => boolean;
 };
@@ -134,6 +138,12 @@ export function setupRecording(
   return {
     finishOnQuit: () => void recording.stop(),
     currentCallDir: () => recording.dir,
+    isRecording: () => recording.active,
+    interrupt: () => {
+      if (!recording.active) return;
+      recording.stop();
+      onLive(false);
+    },
     callsRoot,
     needsAttention: () => !recording.active && recording.consentNeeded(),
   };

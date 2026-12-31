@@ -2,6 +2,7 @@
 // other side's voices, and a small form to give each voice a name. The audio is
 // decoded here, in the window, and only the other side's channel goes to the
 // speech engine on this PC. Text is set with textContent only.
+import { tooLong } from './playback-audio';
 import {
   float32ToPcm16,
   MAX_CALL_SECONDS,
@@ -21,6 +22,7 @@ export type VoiceStatus = {
   enabled: boolean;
   encryptionAvailable: boolean;
   names: string[];
+  unreadable?: boolean;
 };
 
 type Suggestion = { speaker: number; name: string };
@@ -34,7 +36,9 @@ export type SpeakersBridge = {
     speaker: number,
   ) => Promise<'saved' | 'cancelled' | 'no-name' | 'no-voice' | 'failed'>;
   forgetVoice: (name: string | null) => Promise<VoiceStatus | null>;
-  begin: (id: string) => Promise<'ok' | 'busy' | 'no-model' | 'failed'>;
+  begin: (
+    id: string,
+  ) => Promise<'ok' | 'recording' | 'busy' | 'no-model' | 'failed'>;
   chunk: (id: string, bytes: ArrayBuffer) => Promise<boolean>;
   finish: (id: string) => Promise<{
     status: 'done' | 'no-speech' | 'failed';
@@ -56,6 +60,8 @@ const byId = <T extends HTMLElement>(id: string) =>
 
 // Whole minutes of audio per message to the main process (about 1.9 MB).
 const CHUNK_SAMPLES = SPEAKER_SAMPLE_RATE * 60;
+const TOO_LONG =
+  'This call is longer than 1 hour, which is the most that can be labelled.';
 
 export function setupSpeakersUi(
   bridge: SpeakersBridge,
@@ -63,6 +69,7 @@ export function setupSpeakersUi(
     id: string;
     audio: Uint8Array | null;
     hasOthers: boolean;
+    seconds?: number | null;
   } | null,
   onResult: (result: SpokenResult) => void,
 ) {
@@ -76,11 +83,13 @@ export function setupSpeakersUi(
   const say = (text: string) => {
     statusEl.textContent = text;
   };
+  // Every wait below can outlive the call on screen.
+  const stillOpen = (id: string) => current()?.id === id;
 
   // Adds "Use this name" and "Remember this voice" under a speaker's box.
   const voiceButtons = async (id: string, suggestions: Suggestion[]) => {
     const ready = await bridge.readyVoices(id);
-    if (current()?.id !== id) return;
+    if (!stillOpen(id)) return;
     for (const input of fields.querySelectorAll<HTMLInputElement>('input')) {
       const speaker = Number(input.dataset.speaker);
       const row = input.parentElement as HTMLElement;
@@ -108,11 +117,13 @@ export function setupSpeakersUi(
       add(`Remember the voice of Speaker ${speaker}`, async () => {
         // The name on screen is saved first, so that is the one remembered.
         const saved = await bridge.rename(id, speaker, input.value);
-        if (saved) onResult(saved);
+        if (saved && stillOpen(id)) onResult(saved);
         const result = await bridge.rememberVoice(id, speaker);
+        if (result === 'saved')
+          document.dispatchEvent(new Event('voices-changed'));
+        if (!stillOpen(id)) return;
         if (result === 'saved') {
           say(`Voice remembered for ${input.value}.`);
-          document.dispatchEvent(new Event('voices-changed'));
         } else if (result === 'no-name') {
           say(`Type a name for Speaker ${speaker} first.`);
           input.focus();
@@ -191,6 +202,11 @@ export function setupSpeakersUi(
       );
       return;
     }
+    // Before decoding, which holds the whole call in memory.
+    if (tooLong(call.audio.length, call.seconds ?? null)) {
+      say(TOO_LONG);
+      return;
+    }
     working = true;
     button.setAttribute('aria-busy', 'true');
     say('Working on this PC. This can take a minute or two for a long call.');
@@ -198,12 +214,15 @@ export function setupSpeakersUi(
     if (started !== 'ok') {
       working = false;
       button.removeAttribute('aria-busy');
+      if (!stillOpen(call.id)) return;
       say(
         started === 'no-model'
           ? 'The voice models are missing from this copy of the app. Reinstall the app to get them back.'
-          : started === 'busy'
-            ? 'Another call is being labelled. Wait for it to finish.'
-            : 'Could not start. Try again.',
+          : started === 'recording'
+            ? 'Stop the recording first, then label the speakers.'
+            : started === 'busy'
+              ? 'Another call is being labelled. Wait for it to finish.'
+              : 'Could not start. Try again.',
       );
       return;
     }
@@ -212,11 +231,12 @@ export function setupSpeakersUi(
       await bridge.abort(call.id);
       working = false;
       button.removeAttribute('aria-busy');
+      if (!stillOpen(call.id)) return;
       say(
         sent === 'one-channel'
           ? 'This recording has only one audio channel, so the other side cannot be separated.'
           : sent === 'too-long'
-            ? 'This call is longer than 1 hour, which is the most that can be labelled.'
+            ? TOO_LONG
             : 'The audio could not be read. Nothing was changed.',
       );
       return;
@@ -224,13 +244,16 @@ export function setupSpeakersUi(
     const result = await bridge.finish(call.id);
     working = false;
     button.removeAttribute('aria-busy');
+    if (!stillOpen(call.id)) return;
     if (result.status === 'done') {
       const spoken = await bridge.read(call.id);
+      if (!stillOpen(call.id)) return;
       if (spoken) {
         onResult(spoken);
         button.textContent = 'Label who is speaking again';
         showSpeakers(spoken.speakers);
         await voiceButtons(call.id, result.suggestions ?? []);
+        if (!stillOpen(call.id)) return;
       }
       const hint = result.suggestions?.length
         ? ' A voice you asked the app to remember may be here: see the suggested name below.'
@@ -258,6 +281,7 @@ export function setupSpeakersUi(
       );
       if (next) latest = next;
     }
+    if (!stillOpen(call.id)) return;
     if (latest) {
       onResult(latest);
       say('Names saved. They now show in the transcript and in saved files.');
@@ -270,6 +294,7 @@ export function setupSpeakersUi(
     const call = current();
     if (!call) return;
     const cleared = await bridge.clear(call.id);
+    if (!stillOpen(call.id)) return;
     if (cleared) {
       onResult(cleared);
       show([], call.hasOthers);

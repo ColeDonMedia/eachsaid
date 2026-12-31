@@ -1,6 +1,7 @@
 // Consent reminder state: the reminder shows before the first recording and
 // stays quiet afterwards. A missing or damaged settings file means "ask".
 import fs from 'node:fs';
+import { writeSettings } from './app-settings';
 
 function readSettings(file: string): Record<string, unknown> {
   try {
@@ -16,14 +17,5 @@ export function consentNeeded(file: string): boolean {
 }
 
 export function acknowledgeConsent(file: string, now: Date): void {
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(
-    tmp,
-    JSON.stringify(
-      { ...readSettings(file), consentAcknowledgedAt: now.toISOString() },
-      null,
-      2,
-    ),
-  );
-  fs.renameSync(tmp, file);
+  writeSettings(file, { consentAcknowledgedAt: now.toISOString() });
 }

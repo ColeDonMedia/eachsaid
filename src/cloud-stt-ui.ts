@@ -3,6 +3,7 @@
 // the saved audio, cuts each side into pieces and sends them one at a time.
 // Nothing leaves the PC until the person presses the per-call button and
 // agrees in the confirmation. Text uses textContent only.
+import { tooLong } from './playback-audio';
 import {
   planPieces,
   encodeWav,
@@ -99,19 +100,34 @@ const FAILURES: Record<string, string> = {
   offline:
     'The app could not reach OpenAI. Check the connection. Nothing was changed.',
   'no-key': 'No key is saved. Add one in Settings. Nothing was changed.',
+  off: 'Cloud transcription was turned off, so the upload stopped. Nothing was changed.',
 };
+
+const TOO_LONG = 'The call is longer than 1 hour, so it was not sent.';
+const STOPPED = 'Stopped. Nothing more was sent and nothing was changed.';
 
 export function setupSttUi(
   bridge: SttBridge,
-  current: () => { id: string; audio: Uint8Array | null } | null,
-  onDone: () => void,
+  current: () => {
+    id: string;
+    audio: Uint8Array | null;
+    seconds?: number | null;
+  } | null,
+  onDone: (id: string) => void,
 ) {
   const button = byId<HTMLButtonElement>('stt-call');
   const statusEl = byId<HTMLElement>('stt-call-status');
+  const stopButton = byId<HTMLButtonElement>('stt-stop');
   let working = false;
+  let sentId = '';
+  let stopped = false;
   const say = (t: string) => {
     statusEl.textContent = t;
   };
+  stopButton.addEventListener('click', async () => {
+    stopped = true;
+    await bridge.abort(sentId).catch(() => undefined);
+  });
 
   const refresh = async () => {
     const s = await bridge.status();
@@ -130,7 +146,14 @@ export function setupSttUi(
       say('The audio for this call is missing, so it cannot be sent.');
       return;
     }
+    // Before decoding, which holds the whole call in memory.
+    if (tooLong(call.audio.length, call.seconds ?? null)) {
+      say(TOO_LONG);
+      return;
+    }
     working = true;
+    stopped = false;
+    sentId = call.id;
     // Everything said from here on is about this call, whichever is open.
     const tell = (t: string) =>
       say(uploadMessage(t, call.id, current()?.id ?? null));
@@ -163,7 +186,7 @@ export function setupSttUi(
       }
       if (decoded.duration > MAX_AUDIO_SEC) {
         await bridge.abort(call.id);
-        tell('The call is longer than 1 hour, so it was not sent.');
+        tell(TOO_LONG);
         return;
       }
       const sides: ('you' | 'others')[] = ['you', 'others'];
@@ -178,8 +201,10 @@ export function setupSttUi(
         tell('There is no speech in the recording to send.');
         return;
       }
+      stopButton.hidden = false;
       let done = 0;
       for (const job of jobs) {
+        if (stopped) break;
         tell(`Sending part ${done + 1} of ${jobs.length}…`);
         const wav = encodeWav(
           job.data.subarray(
@@ -195,6 +220,7 @@ export function setupSttUi(
           job.endSec,
           wav.buffer as ArrayBuffer,
         );
+        if (stopped) break;
         // A part with no recognised words is skipped; anything else stops the run.
         if (answer.result !== 'ok' && answer.result !== 'unreadable') {
           await bridge.abort(call.id);
@@ -206,12 +232,17 @@ export function setupSttUi(
         }
         done++;
       }
+      if (stopped) {
+        await bridge.abort(call.id);
+        tell(STOPPED);
+        return;
+      }
       const end = await bridge.finish(call.id);
       if (end.result === 'saved') {
         tell(
           `Done. The call now has the cloud transcript (${end.lines} lines). The one made on this PC is kept as transcript.local.jsonl in the call’s folder.`,
         );
-        onDone();
+        onDone(call.id);
       } else if (end.result === 'nothing') {
         tell('OpenAI heard no words, so nothing was changed.');
       } else {
@@ -223,6 +254,9 @@ export function setupSttUi(
     } finally {
       working = false;
       button.removeAttribute('aria-busy');
+      // Keyboard users must not be left on a button that has just gone.
+      if (document.activeElement === stopButton) button.focus();
+      stopButton.hidden = true;
       void context.close();
     }
   });

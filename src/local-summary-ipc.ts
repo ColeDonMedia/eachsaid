@@ -16,7 +16,7 @@ import { isModelFile } from './model-file';
 import { settingsFile } from './settings-ipc';
 import { readTranscript } from './transcript-store';
 
-const engineFor =
+export const engineFor =
   (model: string): Engine =>
   (promptFile) => {
     const child = spawn(
@@ -54,6 +54,8 @@ const engineFor =
     }
     const done = new Promise<string>((resolve, reject) => {
       let out = '';
+      // Without this a letter split between two chunks is garbled.
+      child.stdout.setEncoding('utf8');
       child.stdout.on('data', (d) => (out += d));
       child.stderr.resume();
       child.on('error', reject);

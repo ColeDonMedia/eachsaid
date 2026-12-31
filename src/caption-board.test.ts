@@ -237,3 +237,46 @@ describe('a corrected line and the echo rule', () => {
       expect(board.lines.map((l) => l.side)).toEqual(['others']);
     });
 });
+
+describe('a real reply that repeats the question', () => {
+  const pairs: [string, string][] = [
+    ['is the total four hundred pounds', 'no the total is five hundred pounds'],
+    ['we need the red one by friday', 'we do not need the red one'],
+    ['are you going to be there', 'i am going to be there'],
+  ];
+  for (const [asked, reply] of pairs) {
+    it(`keeps "${reply}" said after the question`, () => {
+      expect(isEcho(line(reply, 13.5, 16), [line(asked, 10, 13)])).toBe(false);
+    });
+    it(`keeps "${reply}" said over the question`, () => {
+      expect(isEcho(line(reply, 11, 14), [line(asked, 10, 13)])).toBe(false);
+    });
+  }
+
+  it('keeps the same words said back just after', () => {
+    expect(
+      isEcho(line('see you on friday then', 13.4, 15.4), [
+        line('see you on friday then', 11, 13),
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe('loading a whole saved call', () => {
+  it('checks echoes once, so a four hour call opens quickly', () => {
+    const messages = Array.from({ length: 4000 }, (_, i) => ({
+      type: 'final' as const,
+      side: i % 2 ? ('you' as const) : ('others' as const),
+      ...line(
+        `line ${i} has twelve words in it so the check has work`,
+        i * 4,
+        i * 4 + 3,
+      ),
+    }));
+    const board = new CaptionBoard(Number.MAX_SAFE_INTEGER);
+    const started = performance.now();
+    board.load(messages);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(board.lines).toHaveLength(4000);
+  });
+});

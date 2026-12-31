@@ -1,12 +1,15 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   nativeTheme,
   globalShortcut,
   ipcMain,
+  Menu,
   screen,
   session,
 } from 'electron';
+import { registerShortcuts } from './shortcuts';
 import fs from 'node:fs';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
@@ -23,11 +26,17 @@ import { purgeOldCalls, settingsFile, setupSettings } from './settings-ipc';
 import { readAppSettings } from './app-settings';
 import { BAR_OPTIONS, captionBounds, SubtitleBar } from './subtitle-bar';
 import { isOwnPage } from './own-page';
+import { closeGuard } from './close-guard';
+import { MENU } from './app-menu';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit();
 }
+// One copy only: a second one would treat the live call as cut off and could
+// delete it. The second launch just brings the first window forward.
+const second = !started && !app.requestSingleInstanceLock();
+if (second) app.quit();
 
 // The same page serves both windows; the bar one is marked with #bar.
 const pageFor = (win: BrowserWindow, hash: string) => {
@@ -149,6 +158,13 @@ const createWindow = () => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  // Leaving now: no start-up clean-up may touch the other copy's calls.
+  if (started || second) return;
+  app.on('second-instance', () => {
+    appWindow?.restore();
+    appWindow?.focus();
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
   // Off for the whole session, so no dictionary is ever fetched.
   session.defaultSession.setSpellCheckerEnabled(false);
   if (spikeRequested()) {
@@ -188,6 +204,63 @@ app.whenReady().then(() => {
   const captions = setupCaptions(ownPage, recording.currentCallDir);
   app.on('before-quit', captions.stopAll);
   createWindow();
+  const main = appWindow;
+  if (main) {
+    // A reload or a crashed page can't press Stop, so the call is saved here.
+    const pageGone = () => {
+      if (!recording.isRecording()) return;
+      recording.interrupt();
+      captions.stopCall();
+    };
+    main.webContents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) pageGone();
+    });
+    main.webContents.on('render-process-gone', () => {
+      const wasRecording = recording.isRecording();
+      pageGone();
+      if (main.isDestroyed()) return;
+      main.webContents.reload();
+      // The reloaded page looks idle, so say the recording ended.
+      if (wasRecording)
+        void dialog.showMessageBox(main, {
+          type: 'warning',
+          message: 'Recording stopped.',
+          detail:
+            'EachSaid had a problem. What was recorded is saved. Start recording again to capture the rest of the call.',
+        });
+    });
+    // Windows is shutting down or signing out: save, never stand in the way.
+    main.on('session-end', () => recording.finishOnQuit());
+    main.on(
+      'close',
+      closeGuard({
+        isRecording: recording.isRecording,
+        ask: async () =>
+          (
+            await dialog.showMessageBox(main, {
+              type: 'question',
+              message: 'A call is being recorded.',
+              detail: 'Closing EachSaid stops the recording and saves it.',
+              buttons: ['Keep recording', 'Stop and close'],
+              defaultId: 0,
+              cancelId: 0,
+            })
+          ).response === 1,
+        // The page's own Stop, so the last words are saved too.
+        stopThenClose: () => {
+          // The call may have ended while the question was up.
+          if (recording.isRecording()) void press('toggle');
+          const giveUp = Date.now() + 10_000;
+          const wait = setInterval(() => {
+            if (recording.isRecording() && Date.now() < giveUp) return;
+            clearInterval(wait);
+            recording.finishOnQuit();
+            if (!main.isDestroyed()) main.close();
+          }, 200);
+        },
+      }),
+    );
+  }
   bar.load();
   appWindow?.on('closed', () => bar.destroy());
   app.on('before-quit', () => bar.destroy());
@@ -230,18 +303,6 @@ app.whenReady().then(() => {
     bar.toggle();
     return bar.isShown();
   });
-  // Works while another program (the call) has the keyboard.
-  globalShortcut.register('CommandOrControl+Alt+P', () =>
-    barWindow?.webContents.send('bar:pin-newest'),
-  );
-  // Ctrl+Alt+B: bring the bar forward with the keyboard so Tab reaches its
-  // Pin and Unpin buttons (it otherwise never takes focus from the call).
-  // Windows decides whether another program may take the keyboard, so this is
-  // a best effort; Ctrl+Alt+P needs no focus and always works.
-  globalShortcut.register('CommandOrControl+Alt+B', () => {
-    if (!bar.isShown()) bar.toggle();
-    barWindow?.focus();
-  });
   // Start or stop recording, and mark a moment, without leaving the call.
   // Each presses the window's own button, as a click would (Windows only lets
   // sound capture start from a user action, and a busy button ignores it).
@@ -250,25 +311,44 @@ app.whenReady().then(() => {
       `{const b = document.getElementById('${id}'); if (b && !b.hidden) b.click();}`,
       true,
     );
-  const taken: string[] = [];
-  const shortcut = (keys: string, name: string, run: () => void) => {
-    if (!globalShortcut.register(keys, run)) taken.push(name);
-  };
-  shortcut('CommandOrControl+Alt+R', 'Ctrl+Alt+R', () => {
-    // The first ever recording asks for consent, so the window must be seen.
-    if (recording.needsAttention()) {
-      appWindow?.restore();
-      appWindow?.focus();
-    }
-    void press('toggle');
-  });
-  shortcut('CommandOrControl+Alt+M', 'Ctrl+Alt+M', () => void press('mark'));
-  shortcut('CommandOrControl+Alt+S', 'Ctrl+Alt+S', () => bar.toggle());
-  if (taken.length) {
+  const problem = registerShortcuts(
+    (keys, run) => globalShortcut.register(keys, run),
+    [
+      {
+        // Works while another program (the call) has the keyboard.
+        keys: 'CommandOrControl+Alt+P',
+        run: () => barWindow?.webContents.send('bar:pin-newest'),
+      },
+      {
+        // Ctrl+Alt+B: bring the bar forward with the keyboard so Tab reaches
+        // its Pin and Unpin buttons (it otherwise never takes focus from the
+        // call). Windows decides whether another program may take the
+        // keyboard, so this is a best effort; Ctrl+Alt+P needs no focus.
+        keys: 'CommandOrControl+Alt+B',
+        run: () => {
+          if (!bar.isShown()) bar.toggle();
+          barWindow?.focus();
+        },
+      },
+      {
+        keys: 'CommandOrControl+Alt+R',
+        run: () => {
+          // The first ever recording asks for consent, so show the window.
+          if (recording.needsAttention()) {
+            appWindow?.restore();
+            appWindow?.focus();
+          }
+          void press('toggle');
+        },
+      },
+      { keys: 'CommandOrControl+Alt+M', run: () => void press('mark') },
+      { keys: 'CommandOrControl+Alt+S', run: () => bar.toggle() },
+    ],
+  );
+  if (problem) {
     appWindow?.webContents.once('did-finish-load', () => {
-      const text = `Another program is using ${taken.join(' and ')}, so ${taken.length === 1 ? 'that shortcut' : 'those shortcuts'} will not work. The buttons still do.`;
       void appWindow?.webContents.executeJavaScript(
-        `{const p = document.getElementById('shortcut-problem'); p.textContent = ${JSON.stringify(text)}; p.hidden = false;}`,
+        `{const p = document.getElementById('shortcut-problem'); p.textContent = ${JSON.stringify(problem)}; p.hidden = false;}`,
       );
     });
   }

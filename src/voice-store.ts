@@ -20,7 +20,9 @@ const MATCH = 0.55;
 const usable = (p: unknown): p is number[] =>
   Array.isArray(p) && p.every(Number.isFinite) && p.some((x) => x !== 0);
 
-export function readVoices(file: string, cipher: Cipher): Voice[] {
+// null: there is a file but it cannot be opened, so it must not be replaced.
+function load(file: string, cipher: Cipher): Voice[] | null {
+  if (!fs.existsSync(file)) return [];
   try {
     const value = JSON.parse(cipher.decrypt(fs.readFileSync(file)));
     return Array.isArray(value)
@@ -30,10 +32,23 @@ export function readVoices(file: string, cipher: Cipher): Voice[] {
             Array.isArray(v.samples) &&
             v.samples.every(usable),
         )
-      : [];
+      : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+export const readVoices = (file: string, cipher: Cipher): Voice[] =>
+  load(file, cipher) ?? [];
+
+// A file that can no longer be opened can only be forgotten.
+export function voicesUnreadable(file: string, cipher: Cipher): boolean {
+  try {
+    fs.readFileSync(file);
+  } catch {
+    return false; // missing or briefly locked, not damaged
+  }
+  return load(file, cipher) === null;
 }
 
 // No voices left means no file left.
@@ -52,7 +67,8 @@ export function rememberVoice(
 ): boolean {
   const name = cleanName(rawName);
   if (!name || !usable(print)) return false;
-  const voices = readVoices(file, cipher);
+  const voices = load(file, cipher);
+  if (!voices) return false;
   const old = voices.find((v) => v.name === name)?.samples ?? [];
   write(file, cipher, [
     ...voices.filter((v) => v.name !== name),
@@ -62,10 +78,12 @@ export function rememberVoice(
 }
 
 export function forgetVoice(file: string, cipher: Cipher, name: string): void {
+  const voices = load(file, cipher);
+  if (!voices) return;
   write(
     file,
     cipher,
-    readVoices(file, cipher).filter((v) => v.name !== name),
+    voices.filter((v) => v.name !== name),
   );
 }
 

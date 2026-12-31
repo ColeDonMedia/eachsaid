@@ -6,11 +6,13 @@ import { formatElapsed } from './format-time';
 import { formatSize } from './format-call';
 import { CaptionBoard, type CaptionMessage } from './caption-board';
 import { windowTitle, type Screen } from './screens';
+import { captionTrouble } from './caption-trouble';
 import { showCaptions } from './caption-view';
 
 export type CaptionsBridge = {
   start: () => Promise<boolean>;
-  stop: () => void;
+  // Resolves once the last spoken words are saved.
+  stop: () => unknown;
   sendAudio: (
     side: 'you' | 'others',
     samples: ArrayBuffer,
@@ -36,6 +38,7 @@ export type RecorderBridge = {
   stop: () => Promise<{
     ok: boolean;
     dir?: string;
+    reason?: string;
     meta?: { audioBytes: number | null };
   }>;
 };
@@ -81,12 +84,21 @@ export async function startRecorderUi(
     byId<HTMLOListElement>('caption-lines'),
     byId('captions-empty'),
   );
-  captions?.onMessage((m) => board.handle(m));
-  captions?.onError(() => {
-    message.textContent =
-      'Live captions stopped working. The recording is still being saved.';
+  let restarting = '';
+  captions?.onMessage((m) => {
+    // Captions are back: the message saying they were restarting is done.
+    if (restarting && message.textContent === restarting)
+      message.textContent = '';
+    restarting = '';
+    board.handle(m);
+  });
+  captions?.onError((error) => {
+    message.textContent = captionTrouble(error);
+    restarting = error === 'restarting' ? message.textContent : '';
   });
   let capture: Capture | null = null;
+  // Why the app ended this call itself, if it did.
+  let failed: string | null = null;
   let tick: ReturnType<typeof setInterval> | null = null;
 
   const state = await bridge.state();
@@ -103,6 +115,7 @@ export async function startRecorderUi(
 
   const showRecording = (on: boolean) => {
     light.hidden = !on;
+    if (!on) micWarning.hidden = true;
     // Keyboard focus must not vanish with the button it was on.
     if (!on && document.activeElement === mark) toggle.focus();
     mark.hidden = !on;
@@ -145,20 +158,34 @@ export async function startRecorderUi(
     const hadFocus =
       document.activeElement === toggle || document.activeElement === mark;
     toggle.disabled = true;
+    failed = null;
+    let started: Capture | null = null;
+    let lost = false;
+    // True once the app has made the call's folder.
+    let opened = false;
     try {
       const current = await bridge.state();
       if (current?.consentNeeded) {
         if (!(await askConsent())) return;
         await bridge.acknowledgeConsent();
       }
-      const started = capture
+      started = capture
         ? null
         : await startCapture(
             bridge.sendChunk,
             {
               onSpeech: (side, samples, atSec) =>
                 captions?.sendAudio(side, samples, atSec),
-              onDeviceLost: () => bridge.deviceLost(),
+              // The last few seconds go to disk before the call is ended.
+              onDeviceLost: () => {
+                if (lost) return;
+                lost = true;
+                void (async () => {
+                  await started?.stop();
+                  await Promise.resolve(captions?.stop()).catch(() => {});
+                  bridge.deviceLost();
+                })();
+              },
               onMicSilent: (silent) => {
                 micWarning.hidden = !silent;
                 micWarning.textContent = silent ? MIC_SILENT_MESSAGE : '';
@@ -174,15 +201,34 @@ export async function startRecorderUi(
           'Could not start the recording. Check that the folder below exists, then try again.';
         return;
       }
+      opened = true;
       capture = started;
       board.clear();
-      await captions?.start();
+      let captioned = true;
+      try {
+        await captions?.start();
+      } catch {
+        captioned = false;
+      }
       captionsPanel.hidden = false;
       redraw();
       showRecording(true);
       // Announced to screen readers; the ticking timer is deliberately silent.
-      message.textContent = 'Recording started.';
+      message.textContent = captioned
+        ? 'Recording started.'
+        : 'Recording started, but live captions could not start. The recording is being saved.';
     } catch (error) {
+      // Nothing may stay listening after a start that failed.
+      await started?.stop();
+      if (capture === started) capture = null;
+      if (opened) await bridge.stop();
+      // A disk or folder error has nothing to do with the microphone.
+      if (
+        /\b(ENOTDIR|ENOENT|ENOSPC|EPERM|EACCES|EROFS)\b/.test(String(error))
+      ) {
+        message.textContent = `Could not start recording: the calls folder cannot be used. Check that the folder below exists and has free space, then try again. Details: ${String(error)}`;
+        return;
+      }
       message.textContent = `Could not start recording. Check that a microphone is connected and that Windows allows it (Settings, Privacy, Microphone), then try again. Details: ${String(error)}`;
     } finally {
       toggle.disabled = false;
@@ -197,16 +243,32 @@ export async function startRecorderUi(
       document.activeElement === toggle || document.activeElement === mark;
     toggle.disabled = true;
     try {
-      await capture.stop();
+      let result: Awaited<ReturnType<RecorderBridge['stop']>>;
+      try {
+        await capture.stop();
+        // Before the call is closed, or the last words have nowhere to go.
+        try {
+          await captions?.stop();
+        } catch {
+          // Captions failing must not stop the audio being saved.
+        }
+        result = await bridge.stop();
+      } catch {
+        result = { ok: false, reason: 'error' };
+      }
       capture = null;
-      captions?.stop();
-      const result = await bridge.stop();
       showRecording(false);
       const listed = onSaved?.();
       const bytes = result.meta?.audioBytes ?? null;
-      message.textContent = result.ok
-        ? `Saved${bytes === null ? '' : ` (${formatSize(bytes)})`}.`
-        : 'Nothing was being recorded.';
+      message.textContent = failed
+        ? failureMessage(failed)
+        : result.ok
+          ? `Saved${bytes === null ? '' : ` (${formatSize(bytes)})`}.`
+          : result.reason === 'notes-not-written'
+            ? "The audio was saved, but the call's notes could not be written. Close and reopen EachSaid to repair the call."
+            : result.reason === 'error'
+              ? 'The recording could not be saved properly. Close and reopen EachSaid, then check your past calls.'
+              : 'Nothing was being recorded.';
       // Offered only once the list holds the new call, or it would open the
       // one before.
       await listed;
@@ -221,13 +283,13 @@ export async function startRecorderUi(
   // The app stopped the call itself (disk full, device unplugged): the audio
   // so far is already saved, so release the devices and explain.
   bridge.onFailed((reason) => {
+    failed = reason;
     void (async () => {
       const finished = capture;
       capture = null;
       if (finished) await finished.stop();
       captions?.stop();
       showRecording(false);
-      micWarning.hidden = true;
       message.textContent = failureMessage(reason);
       onSaved?.();
     })();

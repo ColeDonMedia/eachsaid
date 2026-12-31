@@ -167,3 +167,18 @@ describe('LiveTrack with the real punctuation model', () => {
     expect(final?.text).toMatch(/[.?!,]/);
   });
 });
+
+describe('Stop in the middle of a sentence', () => {
+  it('finishes the line being spoken', () => {
+    const { messages, track } = run([
+      silence(1),
+      sample(0).slice(0, 16000 * 4),
+    ]);
+    expect(messages.some((m) => m.type === 'final')).toBe(false);
+    track.flush();
+    const final = messages.filter((m) => m.type === 'final');
+    expect(final).toHaveLength(1);
+    expect(final[0].text.toUpperCase()).toContain('YELLOW');
+    expect(track.heldText()).toBe('');
+  });
+});

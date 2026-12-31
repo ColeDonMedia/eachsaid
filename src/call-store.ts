@@ -53,13 +53,19 @@ export function createCall(root: string, now: Date): Call {
   }
   fs.mkdirSync(dir, { recursive: true });
   const call = pathsFor(dir);
-  fs.writeFileSync(call.audioPath, '');
-  writeMeta(call, {
-    status: 'recording',
-    startedAt: now.toISOString(),
-    endedAt: null,
-    audioBytes: null,
-  });
+  try {
+    fs.writeFileSync(call.audioPath, '');
+    writeMeta(call, {
+      status: 'recording',
+      startedAt: now.toISOString(),
+      endedAt: null,
+      audioBytes: null,
+    });
+  } catch (error) {
+    // A folder without notes is never listed, so don't leave one behind.
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
   return call;
 }
 
@@ -87,7 +93,14 @@ export function finishCall(
 export function recoverCalls(root: string): Call[] {
   if (!fs.existsSync(root)) return [];
   const repaired: Call[] = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    // Unreadable (a missing drive, no permission): the window must still open.
+    return [];
+  }
+  for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const call = pathsFor(path.join(root, entry.name));
     try {

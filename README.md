@@ -30,7 +30,7 @@
 
 ![EachSaid's caption bar over a sample background, showing a pinned question above the newest line of an invented call](assets/screenshots/captions.png)
 
-> **Version 1.0.0.** [Download it](../../releases/latest) or build from source.
+> **Version 1.0.1.** [Download it](../../releases/latest) or build from source.
 > The installer is not code-signed yet, so Windows may warn you the first time.
 
 It records a call's audio and writes live captions and a saved transcript while
@@ -75,6 +75,8 @@ something is hard to use, please
 
 - **Past calls.** Search every transcript, play a call from any line, save it
   as subtitles (.srt or .vtt), text (.txt) or notes (.md), copy it to the clipboard, delete it (or let old calls delete themselves).
+- **Play voices clearer.** Saved calls of up to 1 hour play with quiet and
+  loud voices evened out. It is on by default; switch it off under the player.
 - **Talk time.** A past call shows roughly how long you and the others spoke.
 - **Find tasks, dates and questions.** One button lists action items,
   decisions, deadlines, scope and questions, each as the exact line from the
@@ -144,9 +146,11 @@ Every name and line in these pictures is invented.
 
 ## Install
 
-Get `EachSaid-1.0.0.Setup.exe` from
+Get `EachSaid-1.0.1.Setup.exe` from
 [Releases](https://github.com/ColeDonMedia/eachsaid/releases) (64-bit Windows,
-about 250 MB). Licences for what it installs are listed in
+about 250 MB). EachSaid does not update itself: to upgrade, uninstall the old
+version in Windows Settings, then run the new setup file. Your calls and
+settings stay. Licences for what it installs are listed in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Privacy

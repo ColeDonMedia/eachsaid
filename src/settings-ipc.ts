@@ -62,6 +62,7 @@ export function setupSettings(
       autoDeleteDays: saved.autoDeleteDays,
       corrections: formatCorrections(saved.corrections),
       hideFromSharing: saved.hideFromSharing,
+      clearerPlayback: saved.clearerPlayback,
       savedFolder: saved.callsFolder,
       activeFolder,
       defaultFolder,
@@ -103,6 +104,12 @@ export function setupSettings(
     if (!trusted(event) || typeof hide !== 'boolean') return null;
     saveAppSettings(settingsFile(), { hideFromSharing: hide });
     protectMainWindow(hide);
+    return snapshot();
+  });
+
+  ipcMain.handle('settings:setClearerPlayback', (event, on: unknown) => {
+    if (!trusted(event) || typeof on !== 'boolean') return null;
+    saveAppSettings(settingsFile(), { clearerPlayback: on });
     return snapshot();
   });
 

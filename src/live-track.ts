@@ -79,6 +79,30 @@ export class LiveTrack {
     }
   }
 
+  // Stop was pressed: finish the line being spoken instead of dropping it.
+  flush(): void {
+    // The quiet tail lets the model hear the end of the last word.
+    this.stream.acceptWaveform({ sampleRate: RATE, samples: LEAD_IN });
+    while (this.recognizer.isReady(this.stream))
+      this.recognizer.decode(this.stream);
+    const text = joinSplitWords(
+      this.recognizer.getResult(this.stream).text.trim(),
+    );
+    const now = this.clockSamples / RATE;
+    if (text) {
+      this.emit({
+        type: 'final',
+        side: this.side,
+        text: this.polish(text),
+        startSec: this.segmentStartSec ?? now,
+        endSec: now,
+      });
+    }
+    this.stream = this.freshStream();
+    this.lastText = '';
+    this.segmentStartSec = null;
+  }
+
   private freshStream(): Recognizer {
     const stream = this.recognizer.createStream();
     stream.acceptWaveform({ sampleRate: RATE, samples: LEAD_IN });

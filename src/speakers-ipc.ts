@@ -28,6 +28,7 @@ import {
   forgetAllVoices,
   forgetVoice,
   readVoices,
+  voicesUnreadable,
   rememberVoice,
   suggestName,
   type Cipher,
@@ -64,6 +65,9 @@ export function setupSpeakers(
     names: readVoices(voiceFile(), cipher)
       .map((v) => v.name)
       .sort((a, b) => a.localeCompare(b)),
+    unreadable:
+      safeStorage.isEncryptionAvailable() &&
+      voicesUnreadable(voiceFile(), cipher),
   });
   // A system popup the page cannot answer for the person.
   const confirmed = async (
@@ -99,6 +103,7 @@ export function setupSpeakers(
     if (!trusted(event)) return 'failed';
     const target = workFileFor(id);
     if (!target) return 'failed';
+    if (currentCallDir()) return 'recording'; // it needs the memory and CPU
     if (busy) return 'busy';
     const models = bundledSpeakerModels();
     if (!fs.existsSync(models.segmentation) || !fs.existsSync(models.embedding))
